@@ -3,8 +3,14 @@ import { MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type ModoTarifa, t
 import { motivoRechazoArchivo } from '#shared/utils/archivosCubicacion'
 import { comprimirImagen } from '../utils/prepararImagen'
 
+const props = defineProps<{
+  enviando?: boolean
+  hayInspeccion?: boolean
+}>()
+
 const emit = defineEmits<{
   enviar: [solicitud: SolicitudCubicacion]
+  limpiar: []
 }>()
 
 interface ImagenLista {
@@ -13,15 +19,18 @@ interface ImagenLista {
   dataUrl: string
 }
 
+const sistemaInicial: SistemaAndamio = 'Multidireccional (Layher/Peri)'
+const modoInicial: ModoTarifa = 'por m³/día'
+
 const identificador = ref('')
-const sistema = ref<SistemaAndamio>('Multidireccional (Layher/Peri)')
+const sistema = ref<SistemaAndamio>(sistemaInicial)
 const largoM = ref('')
 const anchoM = ref('')
 const altoM = ref('')
 const niveles = ref('')
 const diasArriendo = ref('')
 const tarifaClp = ref('')
-const modoTarifa = ref<ModoTarifa>('por m³/día')
+const modoTarifa = ref<ModoTarifa>(modoInicial)
 const notas = ref('')
 const modelo = ref(MODELO_POR_DEFECTO)
 const imagenes = ref<ImagenLista[]>([])
@@ -30,9 +39,45 @@ const errorArchivo = ref('')
 const inputCamara = ref<HTMLInputElement | null>(null)
 const inputGaleria = ref<HTMLInputElement | null>(null)
 
+const campo = 'mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-base text-slate-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-amber-500'
+
+const sucio = computed(() => imagenes.value.length > 0
+  || identificador.value.trim() !== ''
+  || notas.value.trim() !== ''
+  || largoM.value !== ''
+  || anchoM.value !== ''
+  || altoM.value !== ''
+  || niveles.value !== ''
+  || diasArriendo.value !== ''
+  || tarifaClp.value !== ''
+  || sistema.value !== sistemaInicial
+  || modoTarifa.value !== modoInicial
+  || modelo.value !== MODELO_POR_DEFECTO)
+
+const mostrarLimpiar = computed(() => sucio.value || Boolean(props.hayInspeccion))
+
 function limpiarErrores() {
   for (const clave of Object.keys(errores)) delete errores[clave]
 }
+
+function reiniciar() {
+  identificador.value = ''
+  sistema.value = sistemaInicial
+  largoM.value = ''
+  anchoM.value = ''
+  altoM.value = ''
+  niveles.value = ''
+  diasArriendo.value = ''
+  tarifaClp.value = ''
+  modoTarifa.value = modoInicial
+  notas.value = ''
+  modelo.value = MODELO_POR_DEFECTO
+  imagenes.value = []
+  errorArchivo.value = ''
+  limpiarErrores()
+}
+
+defineExpose({ reiniciar })
 
 function numeroOpcional(valor: unknown, clave: string, etiqueta: string): number | null | undefined {
   if (valor == null || valor === '') return null
@@ -83,6 +128,7 @@ function quitar(id: string) {
 }
 
 function enviar() {
+  if (props.enviando) return
   limpiarErrores()
   errorArchivo.value = ''
   if (imagenes.value.length < 1) errores.imagenes = 'Agrega al menos una foto.'
@@ -117,29 +163,38 @@ function enviar() {
 </script>
 
 <template>
-  <form class="space-y-4" @submit.prevent="enviar">
+  <form class="space-y-5" @submit.prevent="enviar">
     <div
-      class="rounded-xl border border-dashed border-slate-400 bg-slate-50 px-4 py-5"
+      class="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 px-4 py-6 text-center"
       @dragover.prevent
       @drop.prevent="alSoltar"
     >
+      <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-white text-slate-700 shadow-sm ring-1 ring-slate-200" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="h-9 w-9" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4V8.5z" />
+          <circle cx="12" cy="13.5" r="3.2" />
+        </svg>
+      </div>
+      <p class="mt-3 text-base font-semibold text-slate-900">
+        Foto de la estructura
+      </p>
+      <p class="mt-1 text-sm text-slate-500">
+        Hasta 4 fotos. JPEG, PNG o WebP. También puedes soltarlas aquí.
+      </p>
       <button
         type="button"
-        class="min-h-14 w-full rounded-xl bg-sky-800 px-4 py-4 text-base font-semibold text-white"
+        class="mt-4 min-h-14 w-full rounded-xl bg-amber-500 px-4 py-4 text-base font-bold text-slate-950 shadow-md hover:bg-amber-600"
         @click="inputCamara?.click()"
       >
-        Tomar o subir foto
+        Tomar foto en terreno
       </button>
       <button
         type="button"
-        class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+        class="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
         @click="inputGaleria?.click()"
       >
-        Elegir de la galería
+        Subir desde galería
       </button>
-      <p class="mt-2 text-center text-xs text-slate-500">
-        Hasta 4 fotos. JPEG, PNG o WebP.
-      </p>
       <input
         id="camara"
         ref="inputCamara"
@@ -159,41 +214,47 @@ function enviar() {
         @change="alElegir"
       >
     </div>
-    <ul v-if="imagenes.length" class="grid grid-cols-2 gap-2">
-      <li v-for="imagen in imagenes" :key="imagen.id" class="flex items-center gap-2 rounded-md border border-slate-200 p-2">
-        <img :src="imagen.dataUrl" alt="" class="h-14 w-14 rounded object-cover">
-        <span class="min-w-0 flex-1 truncate text-xs">{{ imagen.nombre }}</span>
-        <button type="button" class="text-xs font-medium text-red-700" @click="quitar(imagen.id)">
-          Quitar
+
+    <ul v-if="imagenes.length" class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+      <li v-for="imagen in imagenes" :key="imagen.id" class="relative aspect-square">
+        <img :src="imagen.dataUrl" alt="" class="h-full w-full rounded-xl object-cover">
+        <button
+          type="button"
+          class="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-slate-950/80 text-base leading-none text-white"
+          :aria-label="`Quitar ${imagen.nombre}`"
+          @click="quitar(imagen.id)"
+        >
+          ×
         </button>
       </li>
     </ul>
-    <p v-if="errores.imagenes" role="alert" class="text-sm text-red-700">
+    <p v-if="errores.imagenes" role="alert" class="text-sm font-medium text-red-700">
       {{ errores.imagenes }}
     </p>
-    <p v-if="errorArchivo" role="alert" class="text-sm text-red-700">
+    <p v-if="errorArchivo" role="alert" class="text-sm font-medium text-red-700">
       {{ errorArchivo }}
     </p>
 
     <div>
-      <label class="block text-sm font-medium text-slate-700" for="identificador">Ubicación / TAG</label>
+      <label class="block text-sm font-semibold text-slate-700" for="identificador">Ubicación / TAG</label>
       <input
         id="identificador"
         v-model="identificador"
         maxlength="120"
-        class="mt-1 w-full rounded-md border border-slate-300 px-3 py-3 text-base"
+        autocomplete="off"
+        :class="campo"
         placeholder="Caldera Recuperadora - Nivel 3"
       >
     </div>
 
     <div>
-      <label class="block text-sm font-medium text-slate-700" for="notas">Notas rápidas</label>
+      <label class="block text-sm font-semibold text-slate-700" for="notas">Notas rápidas</label>
       <textarea
         id="notas"
         v-model="notas"
         maxlength="2000"
         rows="2"
-        class="mt-1 w-full rounded-md border border-slate-300 px-3 py-3 text-base"
+        :class="campo"
         placeholder="Cañerías, desniveles, acceso"
       />
       <p v-if="errores.notas" role="alert" class="mt-1 text-sm text-red-700">
@@ -201,14 +262,20 @@ function enviar() {
       </p>
     </div>
 
-    <details class="rounded-lg border border-slate-200 bg-slate-50">
-      <summary class="cursor-pointer px-3 py-3 text-sm font-medium text-slate-800">
-        Ingresar medidas o tarifa (opcional — mejora la certeza)
+    <details class="group rounded-2xl border border-slate-200 bg-white">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+        <span>Medidas y tarifa opcionales</span>
+        <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+        </svg>
       </summary>
-      <div class="space-y-3 border-t border-slate-200 px-3 py-3">
+      <div class="space-y-3 border-t border-slate-200 px-4 py-4">
+        <p class="text-xs leading-5 text-slate-500">
+          Si las conoces, mejoran la certeza. Si no, el cálculo sale solo de la foto.
+        </p>
         <div>
-          <label class="block text-sm font-medium text-slate-700" for="sistema">Sistema de andamio</label>
-          <select id="sistema" v-model="sistema" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+          <label class="block text-sm font-semibold text-slate-700" for="sistema">Sistema de andamio</label>
+          <select id="sistema" v-model="sistema" :class="campo">
             <option v-for="opcion in SISTEMAS" :key="opcion" :value="opcion">
               {{ opcion }}
             </option>
@@ -216,59 +283,59 @@ function enviar() {
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-sm font-medium text-slate-700" for="largoM">Largo (m)</label>
-            <input id="largoM" v-model="largoM" type="number" min="0" step="any" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <label class="block text-sm font-semibold text-slate-700" for="largoM">Largo (m)</label>
+            <input id="largoM" v-model="largoM" type="number" min="0" step="any" inputmode="decimal" :class="campo">
             <p v-if="errores.largoM" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.largoM }}
             </p>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700" for="anchoM">Ancho (m)</label>
-            <input id="anchoM" v-model="anchoM" type="number" min="0" step="any" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <label class="block text-sm font-semibold text-slate-700" for="anchoM">Ancho (m)</label>
+            <input id="anchoM" v-model="anchoM" type="number" min="0" step="any" inputmode="decimal" :class="campo">
             <p v-if="errores.anchoM" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.anchoM }}
             </p>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700" for="altoM">Alto (m)</label>
-            <input id="altoM" v-model="altoM" type="number" min="0" step="any" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <label class="block text-sm font-semibold text-slate-700" for="altoM">Alto (m)</label>
+            <input id="altoM" v-model="altoM" type="number" min="0" step="any" inputmode="decimal" :class="campo">
             <p v-if="errores.altoM" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.altoM }}
             </p>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700" for="niveles">N° niveles</label>
-            <input id="niveles" v-model="niveles" type="number" min="0" step="any" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <label class="block text-sm font-semibold text-slate-700" for="niveles">N° niveles</label>
+            <input id="niveles" v-model="niveles" type="number" min="0" step="any" inputmode="decimal" :class="campo">
             <p v-if="errores.niveles" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.niveles }}
             </p>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700" for="diasArriendo">Días de arriendo</label>
-            <input id="diasArriendo" v-model="diasArriendo" type="number" min="0" step="any" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <label class="block text-sm font-semibold text-slate-700" for="diasArriendo">Días de arriendo</label>
+            <input id="diasArriendo" v-model="diasArriendo" type="number" min="0" step="any" inputmode="decimal" :class="campo">
             <p v-if="errores.diasArriendo" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.diasArriendo }}
             </p>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700" for="tarifaClp">Tarifa (CLP)</label>
-            <input id="tarifaClp" v-model="tarifaClp" type="number" min="0" step="any" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <label class="block text-sm font-semibold text-slate-700" for="tarifaClp">Tarifa (CLP)</label>
+            <input id="tarifaClp" v-model="tarifaClp" type="number" min="0" step="any" inputmode="decimal" :class="campo">
             <p v-if="errores.tarifaClp" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.tarifaClp }}
             </p>
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium text-slate-700" for="modo-tarifa">Modo de tarifa</label>
-          <select id="modo-tarifa" v-model="modoTarifa" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+          <label class="block text-sm font-semibold text-slate-700" for="modo-tarifa">Modo de tarifa</label>
+          <select id="modo-tarifa" v-model="modoTarifa" :class="campo">
             <option v-for="modo in MODOS_TARIFA" :key="modo" :value="modo">
               {{ modo }}
             </option>
           </select>
         </div>
         <div>
-          <label class="block text-sm font-medium text-slate-700" for="modelo">Modelo</label>
-          <select id="modelo" v-model="modelo" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+          <label class="block text-sm font-semibold text-slate-700" for="modelo">Modelo</label>
+          <select id="modelo" v-model="modelo" :class="campo">
             <option v-for="opcion in MODELOS" :key="opcion" :value="opcion">
               {{ opcion }}
             </option>
@@ -277,8 +344,31 @@ function enviar() {
       </div>
     </details>
 
-    <button type="submit" class="min-h-14 w-full rounded-xl bg-slate-900 px-4 py-4 text-base font-semibold text-white">
-      Cubicar desde la foto
-    </button>
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <button
+        type="submit"
+        class="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-4 text-base font-bold text-slate-950 shadow-md hover:bg-amber-600 disabled:cursor-wait disabled:opacity-80"
+        :disabled="enviando"
+        :aria-busy="enviando"
+      >
+        <svg v-if="enviando" viewBox="0 0 24 24" class="h-5 w-5 animate-spin" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" class="opacity-25" stroke="currentColor" stroke-width="3" />
+          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        {{ enviando ? 'Analizando geometría y despiece...' : 'Cubicar desde la foto' }}
+      </button>
+      <button
+        v-if="mostrarLimpiar"
+        type="button"
+        class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50"
+        @click="emit('limpiar')"
+      >
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" d="M3 12a9 9 0 1 0 3-6.7" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 4v5h5" />
+        </svg>
+        Limpiar / Nueva inspección
+      </button>
+    </div>
   </form>
 </template>

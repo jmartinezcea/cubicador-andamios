@@ -28,10 +28,11 @@ export function useHistorialCubicacion() {
         entradas.value = []
       }
     }
-    if (!activaId.value || !entradas.value.some(item => item.id === activaId.value)) {
-      activaId.value = entradas.value[0]?.id ?? null
-    }
     listo.value = true
+  }
+
+  function cerrar() {
+    activaId.value = null
   }
 
   function seleccionar(id: string) {
@@ -49,5 +50,5 @@ export function useHistorialCubicacion() {
 
   const activa = computed(() => entradas.value.find(item => item.id === activaId.value) ?? null)
 
-  return { entradas, activaId, activa, listo, cargar, seleccionar, anteponer, actualizar }
+  return { entradas, activaId, activa, listo, cargar, seleccionar, anteponer, actualizar, cerrar }
 }
