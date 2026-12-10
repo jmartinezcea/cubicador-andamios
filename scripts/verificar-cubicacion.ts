@@ -1,0 +1,236 @@
+import { certezaDeterminista, costoArriendoClp, margenDesdeCerteza, metricasDesdeConteo, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '../shared/utils/metricasCubicacion.ts'
+
+const fallos: string[] = []
+
+function igual(nombre: string, obtenido: unknown, esperado: unknown) {
+  if (obtenido !== esperado) {
+    fallos.push(`${nombre}: se obtuvo ${JSON.stringify(obtenido)} y se esperaba ${JSON.stringify(esperado)}`)
+  }
+}
+
+function lanza(nombre: string, fn: () => void) {
+  try {
+    fn()
+    fallos.push(`${nombre}: no lanzó error`)
+  }
+  catch {
+    // esperado
+  }
+}
+
+igual('costo por m³/día', costoArriendoClp({
+  modoTarifa: 'por m³/día',
+  volumenNetoM3: 12.5,
+  dias: 10,
+  tarifaClp: 800,
+}), 100000)
+
+igual('costo por día', costoArriendoClp({
+  modoTarifa: 'por día',
+  volumenNetoM3: 12.5,
+  dias: 15,
+  tarifaClp: 45000,
+}), 675000)
+
+igual('costo sin tarifa', costoArriendoClp({
+  modoTarifa: 'por m³/día',
+  volumenNetoM3: 12.5,
+  dias: 10,
+  tarifaClp: null,
+}), null)
+
+igual('costo sin días', costoArriendoClp({
+  modoTarifa: 'por día',
+  volumenNetoM3: 12.5,
+  dias: null,
+  tarifaClp: 45000,
+}), null)
+
+igual('peso de línea 12 × 4,5', pesoLineaKg(12, 4.5), 54)
+igual('peso total', pesoTotalKg([
+  { cantidad: 10, pesoUnitarioKg: 4.5 },
+  { cantidad: 2, pesoUnitarioKg: 4.5 },
+]), 54)
+
+lanza('cantidad negativa', () => pesoLineaKg(-1, 4.5))
+lanza('cantidad no entera', () => pesoLineaKg(1.5, 4.5))
+
+const { normalizarRespuestaModelo, validarSolicitud } = await import('../shared/utils/validarCubicacion.ts')
+const { TIPOS_PIEZA } = await import('../shared/types/cubicacion.ts')
+
+function falla(nombre: string, resultado: { ok: boolean, error?: string }) {
+  if (resultado.ok) fallos.push(`${nombre}: debía rechazarse`)
+}
+
+const imagen = { mimeType: 'image/jpeg' as const, dataUrl: 'data:image/jpeg;base64,aaaa' }
+
+function solicitudBase(parcial: Record<string, unknown> = {}) {
+  return {
+    identificador: 'Caldera Recuperadora - Nivel 3',
+    sistema: 'Multidireccional (Layher/Peri)',
+    largoM: null,
+    anchoM: null,
+    altoM: null,
+    niveles: null,
+    diasArriendo: 10,
+    tarifaClp: 800,
+    modoTarifa: 'por m³/día',
+    notas: '',
+    modelo: 'deepseek/deepseek-v4.1-flash',
+    imagenes: [imagen],
+    ...parcial,
+  }
+}
+
+const sinTag = validarSolicitud(solicitudBase({ identificador: '   ' }))
+if (!sinTag.ok) fallos.push(`identificador vacío: ${sinTag.error}`)
+else igual('identificador vacío', sinTag.valor.identificador, 'Inspección de terreno')
+falla('quinta imagen', validarSolicitud(solicitudBase({
+  imagenes: [imagen, imagen, imagen, imagen, imagen],
+})))
+falla('modelo fuera de lista', validarSolicitud(solicitudBase({ modelo: 'gpt-4o' })))
+falla('medida no positiva', validarSolicitud(solicitudBase({ largoM: 0 })))
+falla('notas largas', validarSolicitud(solicitudBase({ notas: 'a'.repeat(2001) })))
+
+const solicitudOk = validarSolicitud(solicitudBase())
+if (!solicitudOk.ok) fallos.push(`solicitud válida: ${solicitudOk.error}`)
+
+const despieceModelo = TIPOS_PIEZA.map(tipo => ({
+  tipo,
+  descripcion: `Pieza ${tipo}`,
+  cantidad: tipo === 'Bandejas metálicas' ? 10 : 2,
+  pesoUnitarioKg: tipo === 'Bandejas metálicas' ? 4.5 : 1,
+  pesoTotalKg: 999,
+}))
+
+const conteoBase = {
+  vanosLargo: 2,
+  longitudVanoM: 3.07,
+  vanosAncho: 1,
+  anchoVanoM: 1.09,
+  nivelesEstructura: 2,
+  nivelesTrabajo: 2,
+  baseObstruida: false,
+}
+
+function respuestaBase(parcial: Record<string, unknown> = {}) {
+  return {
+    ...conteoBase,
+    resumenEstructura: 'Andamio multidireccional de dos vanos.\nVanos de 3,07 m y dos niveles de 2,00 m.',
+    comoFunciona: [
+      'Husillos con placa base descargan al piso.',
+      'Diagonales arriostran cada vano.',
+      'Bandejas y escalerilla arman el acceso.',
+    ],
+    observacionesTerreno: ['Cañería de vapor en el vano de acceso.'],
+    despiece: despieceModelo,
+    supuestos: ['Alto estimado desde la foto.'],
+    pesoTotalKg: 1,
+    volumenNetoM3: 1,
+    certezaPorcentaje: 40,
+    ...parcial,
+  }
+}
+
+if (solicitudOk.ok) {
+  falla('vano fuera de estándar', normalizarRespuestaModelo(respuestaBase({ longitudVanoM: 2.07 }), solicitudOk.valor))
+  falla('tipo fuera de catálogo', normalizarRespuestaModelo(respuestaBase({
+    despiece: [{ tipo: 'Tornillos', descripcion: 'x', cantidad: 1, pesoUnitarioKg: 1 }],
+  }), solicitudOk.valor))
+  falla('funcionamiento incompleto', normalizarRespuestaModelo(respuestaBase({ comoFunciona: ['solo la base'] }), solicitudOk.valor))
+
+  const normalizada = normalizarRespuestaModelo(respuestaBase(), solicitudOk.valor)
+  if (!normalizada.ok) {
+    fallos.push(`respuesta válida: ${normalizada.error}`)
+  }
+  else {
+    const bandejas = normalizada.valor.despiece.find(linea => linea.tipo === 'Bandejas metálicas')
+    igual('peso reescrito de bandejas', bandejas?.pesoTotalKg, 45)
+    igual('peso total reescrito', normalizada.valor.pesoTotalKg, 45 + 2 * (TIPOS_PIEZA.length - 1))
+    const metricas = metricasDesdeConteo(conteoBase)
+    igual('largo calculado', normalizada.valor.dimensionesEstimadas.largoM, metricas.largoM)
+    igual('alto calculado', normalizada.valor.dimensionesEstimadas.altoM, 4)
+    igual('volumen calculado', normalizada.valor.volumenNetoM3, 26.8)
+    igual('superficie calculada', normalizada.valor.superficiePlataformasM2, 13.4)
+    igual('costo reescrito', normalizada.valor.costoClp, Math.round(26.8 * 10 * 800))
+    igual('certeza de foto', normalizada.valor.certezaPorcentaje, 75)
+    igual('margen de foto', normalizada.valor.margenErrorPorcentaje, 15)
+    if (!normalizada.valor.supuestos.some(texto => texto.includes('2,57'))) {
+      fallos.push('faltó el supuesto de modulación multidireccional')
+    }
+  }
+
+  const alias = normalizarRespuestaModelo(respuestaBase({
+    despiece: [{ tipo: 'Verticales', descripcion: 'Pie derecho', cantidad: 4, pesoUnitarioKg: 7.4, pesoTotalKg: 1 }],
+  }), solicitudOk.valor)
+  if (!alias.ok) fallos.push(`alias de pieza: ${alias.error}`)
+  else igual('alias pies derechos', alias.valor.despiece[0]?.tipo, 'Pies derechos')
+
+  const obstruida = normalizarRespuestaModelo(respuestaBase({ baseObstruida: true }), solicitudOk.valor)
+  if (!obstruida.ok) fallos.push(`base obstruida: ${obstruida.error}`)
+  else {
+    igual('certeza con base obstruida', obstruida.valor.certezaPorcentaje, 70)
+    igual('margen con base obstruida', obstruida.valor.margenErrorPorcentaje, 15)
+  }
+
+  const conCota = validarSolicitud(solicitudBase({ largoM: 6 }))
+  if (!conCota.ok) fallos.push(`cota manual: ${conCota.error}`)
+  else {
+    const manual = normalizarRespuestaModelo(respuestaBase({ baseObstruida: true }), conCota.valor)
+    if (!manual.ok) fallos.push(`cota manual: ${manual.error}`)
+    else {
+      igual('certeza con cota y base obstruida', manual.valor.certezaPorcentaje, 83)
+      igual('margen con cota', manual.valor.margenErrorPorcentaje, 8)
+      igual('volumen ignora la cota libre', manual.valor.volumenNetoM3, 26.8)
+    }
+  }
+}
+
+igual('certeza base foto', certezaDeterminista(false, false), 75)
+igual('certeza base cota', certezaDeterminista(true, false), 88)
+igual('margen alto', margenDesdeCerteza(88), 8)
+igual('margen medio', margenDesdeCerteza(75), 15)
+igual('margen bajo', margenDesdeCerteza(60), 25)
+
+igual('rango mínimo', rangoVolumenM3(12.5, 15).minimo, 10.625)
+igual('rango máximo', rangoVolumenM3(12.5, 15).maximo, 14.375)
+
+const { motivoRechazoArchivo } = await import('../shared/utils/archivosCubicacion.ts')
+igual('jpeg admitido', motivoRechazoArchivo({ type: 'image/jpeg', size: 1000 }, 0), null)
+igual('archivo no imagen', motivoRechazoArchivo({ type: 'text/plain', size: 100 }, 0), 'El archivo no es JPEG, PNG ni WebP.')
+igual('imagen de más de 8 MB', motivoRechazoArchivo({ type: 'image/png', size: 8 * 1024 * 1024 + 1 }, 1), 'La imagen supera 8 MB.')
+igual('quinta imagen', motivoRechazoArchivo({ type: 'image/webp', size: 100 }, 4), 'Solo se admiten 4 imágenes.')
+
+const { ejemplosCubicacion } = await import('../app/data/ejemplosCubicacion.ts')
+const { TIPOS_PIEZA: tipos } = await import('../shared/types/cubicacion.ts')
+const ejemplos = ejemplosCubicacion()
+igual('dos ejemplos', ejemplos.length, 2)
+for (const ejemplo of ejemplos) {
+  const tiposEjemplo = new Set(ejemplo.despiece.map(linea => linea.tipo))
+  if (tiposEjemplo.size !== tipos.length) fallos.push(`${ejemplo.identificador}: no trae todos los tipos`)
+  const solicitudEjemplo = validarSolicitud(solicitudBase({
+    identificador: ejemplo.identificador,
+    sistema: ejemplo.sistema,
+    diasArriendo: ejemplo.diasArriendo,
+    tarifaClp: ejemplo.tarifaClp,
+    modoTarifa: ejemplo.modoTarifa,
+  }))
+  if (!solicitudEjemplo.ok) {
+    fallos.push(`${ejemplo.identificador}: ${solicitudEjemplo.error}`)
+    continue
+  }
+  const normalizado = normalizarRespuestaModelo({
+    ...ejemplo,
+    pesoTotalKg: 1,
+    despiece: ejemplo.despiece.map(linea => ({ ...linea, pesoTotalKg: 1 })),
+  }, solicitudEjemplo.valor)
+  if (!normalizado.ok) fallos.push(`${ejemplo.identificador}: ${normalizado.error}`)
+  else igual(`costo ${ejemplo.identificador}`, normalizado.valor.costoClp, ejemplo.costoClp)
+}
+
+if (fallos.length > 0) {
+  console.error(fallos.join('\n'))
+  process.exit(1)
+}
+
+console.log('verificación de métricas, guardas, archivos y ejemplos ok')

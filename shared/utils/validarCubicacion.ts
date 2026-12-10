@@ -1,0 +1,320 @@
+import {
+  ALIAS_TIPO_PIEZA,
+  ANCHOS_VANO_M,
+  LONGITUDES_VANO_M,
+  MAX_IDENTIFICADOR,
+  MAX_IMAGENES,
+  MAX_NOTAS,
+  MIME_ADMITIDOS,
+  MODELOS,
+  MODOS_TARIFA,
+  SISTEMAS,
+  TIPOS_PIEZA,
+  type ConteoVisual,
+  type Cubicacion,
+  type ImagenSolicitud,
+  type LineaDespiece,
+  type MimeImagen,
+  type ModeloCubicacion,
+  type ModoTarifa,
+  type SistemaAndamio,
+  type SolicitudCubicacion,
+  type TipoPieza,
+} from '../types/cubicacion.ts'
+import {
+  certezaDeterminista,
+  costoArriendoClp,
+  hayMedidasManuales,
+  margenDesdeCerteza,
+  metricasDesdeConteo,
+  motivoCertezaDeterminista,
+  pesoLineaKg,
+  pesoTotalKg,
+} from './metricasCubicacion.ts'
+
+export type Resultado<T> = { ok: true, valor: T } | { ok: false, error: string }
+
+const DATA_URL = /^data:(image\/(?:jpeg|png|webp));base64,[a-zA-Z0-9+/=\r\n]+$/
+export const IDENTIFICADOR_POR_DEFECTO = 'Inspección de terreno'
+export const SUPUESTO_SIN_TARIFA = 'No se pudo cotizar el arriendo porque faltan tarifa o días.'
+export const SUPUESTO_MODULACION = 'Modulación estándar Chile: vanos de 3,07 m, 2,57 m, 2,07 m, 1,57 m o 1,09 m; anchos de 0,73 m o 1,09 m; altura entre niveles de 2,00 m.'
+
+export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacion> {
+  if (!esObjeto(entrada)) return fallo('La solicitud no es válida.')
+
+  const identificadorTexto = typeof entrada.identificador === 'string' ? entrada.identificador.trim() : ''
+  if ([...identificadorTexto].length > MAX_IDENTIFICADOR) return fallo('La ubicación o TAG supera 120 caracteres.')
+  const identificador = identificadorTexto || IDENTIFICADOR_POR_DEFECTO
+
+  if (!esSistema(entrada.sistema)) return fallo('El sistema está pendiente.')
+
+  const largoM = numeroOpcional(entrada.largoM, 'El largo')
+  if (!largoM.ok) return largoM
+  const anchoM = numeroOpcional(entrada.anchoM, 'El ancho')
+  if (!anchoM.ok) return anchoM
+  const altoM = numeroOpcional(entrada.altoM, 'El alto')
+  if (!altoM.ok) return altoM
+  const niveles = numeroOpcional(entrada.niveles, 'El número de niveles')
+  if (!niveles.ok) return niveles
+  const diasArriendo = numeroOpcional(entrada.diasArriendo, 'Los días de arriendo')
+  if (!diasArriendo.ok) return diasArriendo
+  const tarifaClp = numeroOpcional(entrada.tarifaClp, 'La tarifa')
+  if (!tarifaClp.ok) return tarifaClp
+
+  if (!esModoTarifa(entrada.modoTarifa)) return fallo('El modo de tarifa no es válido.')
+
+  const notas = typeof entrada.notas === 'string' ? entrada.notas.trim() : ''
+  if ([...notas].length > MAX_NOTAS) return fallo('Las notas superan 2000 caracteres.')
+
+  if (typeof entrada.modelo !== 'string' || !esModelo(entrada.modelo)) {
+    return fallo('El modelo no está en la lista permitida.')
+  }
+
+  if (!Array.isArray(entrada.imagenes)) return fallo('Falta la lista de imágenes.')
+  if (entrada.imagenes.length < 1) return fallo('Agrega al menos una imagen.')
+  if (entrada.imagenes.length > MAX_IMAGENES) return fallo('Solo se admiten 4 imágenes.')
+
+  const imagenes: ImagenSolicitud[] = []
+  for (const imagen of entrada.imagenes) {
+    const revisada = validarImagen(imagen)
+    if (!revisada.ok) return revisada
+    imagenes.push(revisada.valor)
+  }
+
+  return {
+    ok: true,
+    valor: {
+      identificador,
+      sistema: entrada.sistema,
+      largoM: largoM.valor,
+      anchoM: anchoM.valor,
+      altoM: altoM.valor,
+      niveles: niveles.valor,
+      diasArriendo: diasArriendo.valor,
+      tarifaClp: tarifaClp.valor,
+      modoTarifa: entrada.modoTarifa,
+      notas,
+      modelo: entrada.modelo,
+      imagenes,
+    },
+  }
+}
+
+export function normalizarRespuestaModelo(
+  entrada: unknown,
+  solicitud: SolicitudCubicacion,
+): Resultado<Cubicacion> {
+  if (!esObjeto(entrada)) return fallo('La respuesta del cálculo no es un objeto.')
+
+  const resumenEstructura = typeof entrada.resumenEstructura === 'string' ? entrada.resumenEstructura.trim() : ''
+  if (!resumenEstructura) return fallo('La respuesta no trae el resumen de la estructura.')
+
+  const comoFunciona = leerTextos(entrada.comoFunciona, 'El funcionamiento', 3, 3)
+  if (!comoFunciona.ok) return comoFunciona
+  const observacionesTerreno = leerTextos(entrada.observacionesTerreno, 'Las observaciones', 0, 3)
+  if (!observacionesTerreno.ok) return observacionesTerreno
+
+  const conteo = leerConteo(entrada)
+  if (!conteo.ok) return conteo
+  const metricas = metricasDesdeConteo(conteo.valor)
+  const manuales = hayMedidasManuales(solicitud)
+  const certezaPorcentaje = certezaDeterminista(manuales, conteo.valor.baseObstruida)
+  const margenErrorPorcentaje = margenDesdeCerteza(certezaPorcentaje)
+
+  if (!Array.isArray(entrada.despiece) || entrada.despiece.length === 0) {
+    return fallo('La respuesta no trae despiece.')
+  }
+  const despiece: LineaDespiece[] = []
+  for (const [indice, linea] of entrada.despiece.entries()) {
+    const revisada = leerLinea(linea, indice)
+    if (!revisada.ok) return revisada
+    despiece.push(revisada.valor)
+  }
+
+  if (!Array.isArray(entrada.supuestos) || entrada.supuestos.some(item => typeof item !== 'string')) {
+    return fallo('Los supuestos no tienen el formato esperado.')
+  }
+  const supuestos = entrada.supuestos.map(item => item.trim()).filter(Boolean)
+  if (supuestos.length === 0) return fallo('La respuesta no trae supuestos.')
+
+  const costoClp = costoArriendoClp({
+    modoTarifa: solicitud.modoTarifa,
+    volumenNetoM3: metricas.volumenNetoM3,
+    dias: solicitud.diasArriendo,
+    tarifaClp: solicitud.tarifaClp,
+  })
+  if (costoClp == null && !supuestos.some(texto => texto.toLowerCase().includes('cotizar'))) {
+    supuestos.push(SUPUESTO_SIN_TARIFA)
+  }
+  if (
+    solicitud.sistema === 'Multidireccional (Layher/Peri)'
+    && !supuestos.some(texto => texto.includes('2,57') || texto.includes('2.57'))
+  ) {
+    supuestos.push(SUPUESTO_MODULACION)
+  }
+
+  return {
+    ok: true,
+    valor: {
+      id: typeof entrada.id === 'string' && entrada.id.trim() ? entrada.id.trim() : crypto.randomUUID(),
+      identificador: solicitud.identificador,
+      sistema: solicitud.sistema,
+      modelo: solicitud.modelo,
+      resumenEstructura,
+      comoFunciona: comoFunciona.valor,
+      conteo: conteo.valor,
+      dimensionesEstimadas: {
+        largoM: metricas.largoM,
+        anchoM: metricas.anchoM,
+        altoM: metricas.altoM,
+        niveles: conteo.valor.nivelesEstructura,
+        cuerposFrente: conteo.valor.vanosLargo,
+      },
+      observacionesTerreno: observacionesTerreno.valor,
+      certezaPorcentaje,
+      margenErrorPorcentaje,
+      motivoCerteza: motivoCertezaDeterminista(certezaPorcentaje, margenErrorPorcentaje, manuales, conteo.valor.baseObstruida),
+      volumenNetoM3: metricas.volumenNetoM3,
+      superficiePlataformasM2: metricas.superficiePlataformasM2,
+      pesoTotalKg: pesoTotalKg(despiece),
+      costoClp,
+      diasArriendo: solicitud.diasArriendo,
+      tarifaClp: solicitud.tarifaClp,
+      modoTarifa: solicitud.modoTarifa,
+      despiece,
+      supuestos,
+      creadoEn: new Date().toISOString(),
+    },
+  }
+}
+
+function leerConteo(entrada: Record<string, unknown>): Resultado<ConteoVisual> {
+  const fuente = esObjeto(entrada.conteo) ? entrada.conteo : entrada
+  const vanosLargo = enteroPositivo(fuente.vanosLargo, 'Los vanos de largo')
+  if (!vanosLargo.ok) return vanosLargo
+  const longitudVanoM = medidaPermitida(fuente.longitudVanoM, LONGITUDES_VANO_M, 'La longitud de vano')
+  if (!longitudVanoM.ok) return longitudVanoM
+  const vanosAncho = enteroPositivo(fuente.vanosAncho, 'Los vanos de ancho')
+  if (!vanosAncho.ok) return vanosAncho
+  const anchoVanoM = medidaPermitida(fuente.anchoVanoM, ANCHOS_VANO_M, 'El ancho de vano')
+  if (!anchoVanoM.ok) return anchoVanoM
+  const nivelesEstructura = enteroPositivo(fuente.nivelesEstructura, 'Los niveles de estructura')
+  if (!nivelesEstructura.ok) return nivelesEstructura
+  const nivelesTrabajo = enteroNoNegativo(fuente.nivelesTrabajo, 'Los niveles de trabajo')
+  if (!nivelesTrabajo.ok) return nivelesTrabajo
+  if (typeof fuente.baseObstruida !== 'boolean') return fallo('La base obstruida debe ser verdadero o falso.')
+  return {
+    ok: true,
+    valor: {
+      vanosLargo: vanosLargo.valor,
+      longitudVanoM: longitudVanoM.valor,
+      vanosAncho: vanosAncho.valor,
+      anchoVanoM: anchoVanoM.valor,
+      nivelesEstructura: nivelesEstructura.valor,
+      nivelesTrabajo: nivelesTrabajo.valor,
+      baseObstruida: fuente.baseObstruida,
+    },
+  }
+}
+
+function leerTextos(entrada: unknown, nombre: string, minimo: number, maximo: number): Resultado<string[]> {
+  if (!Array.isArray(entrada) || entrada.some(item => typeof item !== 'string')) {
+    return fallo(`${nombre} no tiene el formato esperado.`)
+  }
+  const textos = entrada.map(item => item.trim()).filter(Boolean).slice(0, maximo)
+  if (textos.length < minimo) return fallo(`${nombre} está incompleto.`)
+  return { ok: true, valor: textos }
+}
+
+function leerLinea(entrada: unknown, indice: number): Resultado<LineaDespiece> {
+  if (!esObjeto(entrada)) return fallo(`La línea ${indice + 1} del despiece no es válida.`)
+  const tipo = tipoPieza(entrada.tipo)
+  if (!tipo) return fallo('Hay una pieza cuyo tipo no está en el catálogo.')
+  const descripcion = typeof entrada.descripcion === 'string' ? entrada.descripcion.trim() : ''
+  if (!descripcion) return fallo(`La línea ${indice + 1} no trae descripción.`)
+  if (typeof entrada.cantidad !== 'number' || !Number.isInteger(entrada.cantidad) || entrada.cantidad < 0) {
+    return fallo(`La cantidad de ${entrada.tipo} no es un entero mayor o igual a cero.`)
+  }
+  if (typeof entrada.pesoUnitarioKg !== 'number' || !Number.isFinite(entrada.pesoUnitarioKg) || entrada.pesoUnitarioKg < 0) {
+    return fallo(`El peso unitario de ${entrada.tipo} no es válido.`)
+  }
+  return {
+    ok: true,
+    valor: {
+      id: typeof entrada.id === 'string' && entrada.id.trim() ? entrada.id.trim() : `linea-${indice + 1}`,
+      tipo,
+      descripcion,
+      cantidad: entrada.cantidad,
+      pesoUnitarioKg: entrada.pesoUnitarioKg,
+      pesoTotalKg: pesoLineaKg(entrada.cantidad, entrada.pesoUnitarioKg),
+    },
+  }
+}
+
+function validarImagen(entrada: unknown): Resultado<ImagenSolicitud> {
+  if (!esObjeto(entrada) || typeof entrada.dataUrl !== 'string') {
+    return fallo('Una imagen no tiene un formato admitido.')
+  }
+  const coincidencia = DATA_URL.exec(entrada.dataUrl.trim())
+  if (!coincidencia) return fallo('Solo se aceptan imágenes JPEG, PNG o WebP en data URL.')
+  const mimeType = coincidencia[1] as MimeImagen
+  if (!MIME_ADMITIDOS.includes(mimeType)) return fallo('Solo se aceptan imágenes JPEG, PNG o WebP.')
+  if (entrada.dataUrl.startsWith('http://') || entrada.dataUrl.startsWith('https://')) {
+    return fallo('No se aceptan direcciones remotas de imagen.')
+  }
+  return { ok: true, valor: { mimeType, dataUrl: entrada.dataUrl.trim() } }
+}
+
+function numeroOpcional(valor: unknown, nombre: string): Resultado<number | null> {
+  if (valor == null || valor === '') return { ok: true, valor: null }
+  const numero = typeof valor === 'number' ? valor : Number.NaN
+  if (!Number.isFinite(numero) || numero <= 0) return fallo(`${nombre} debe ser mayor que cero.`)
+  return { ok: true, valor: numero }
+}
+
+function medidaPermitida<T extends number>(valor: unknown, permitidas: readonly T[], nombre: string): Resultado<T> {
+  if (typeof valor !== 'number' || !Number.isFinite(valor)) return fallo(`${nombre} no es una medida estándar.`)
+  const canonica = permitidas.find(item => Math.abs(item - valor) < 0.001)
+  if (canonica == null) return fallo(`${nombre} no es una medida estándar.`)
+  return { ok: true, valor: canonica }
+}
+
+function enteroNoNegativo(valor: unknown, nombre: string): Resultado<number> {
+  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0) {
+    return fallo(`${nombre} debe ser un entero mayor o igual a cero.`)
+  }
+  return { ok: true, valor }
+}
+
+function enteroPositivo(valor: unknown, nombre: string): Resultado<number> {
+  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor <= 0) {
+    return fallo(`${nombre} debe ser un entero mayor que cero.`)
+  }
+  return { ok: true, valor }
+}
+
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor)
+}
+
+function esSistema(valor: unknown): valor is SistemaAndamio {
+  return typeof valor === 'string' && (SISTEMAS as readonly string[]).includes(valor)
+}
+
+function esModoTarifa(valor: unknown): valor is ModoTarifa {
+  return typeof valor === 'string' && (MODOS_TARIFA as readonly string[]).includes(valor)
+}
+
+function esModelo(valor: string): valor is ModeloCubicacion {
+  return (MODELOS as readonly string[]).includes(valor)
+}
+
+function tipoPieza(valor: unknown): TipoPieza | null {
+  if (typeof valor !== 'string') return null
+  if ((TIPOS_PIEZA as readonly string[]).includes(valor)) return valor as TipoPieza
+  return ALIAS_TIPO_PIEZA[valor] ?? null
+}
+
+function fallo(error: string): Resultado<never> {
+  return { ok: false, error }
+}
