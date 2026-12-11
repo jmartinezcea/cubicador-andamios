@@ -143,56 +143,6 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </div>
     </header>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 print:hidden" aria-label="Corregir conteo">
-      <h3 class="text-base font-bold text-slate-900">
-        Conteo de terreno
-      </h3>
-      <p class="mt-1 text-sm leading-5 text-slate-500">
-        Ajusta vanos y niveles. El largo, el alto, el volumen, la superficie, el despiece y el esquema se recalculan al instante.
-      </p>
-      <ul class="mt-3 space-y-2">
-        <li v-for="campo in conteoCampos" :key="campo.clave" class="flex items-center justify-between gap-3">
-          <span class="text-sm font-semibold text-slate-800">{{ campo.etiqueta }}</span>
-          <span class="flex items-center gap-1">
-            <button
-              type="button"
-              class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800 disabled:opacity-40"
-              :aria-label="`Quitar un ${campo.etiqueta}`"
-              :disabled="cubicacion.conteo[campo.clave] <= campo.minimo"
-              @click="ajustarConteo(campo.clave, -1)"
-            >
-              −
-            </button>
-            <span class="w-8 text-center text-base font-bold tabular-nums text-slate-900">{{ cubicacion.conteo[campo.clave] }}</span>
-            <button
-              type="button"
-              class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800 disabled:opacity-40"
-              :aria-label="`Agregar un ${campo.etiqueta}`"
-              :disabled="cubicacion.conteo[campo.clave] >= campo.maximo"
-              @click="ajustarConteo(campo.clave, 1)"
-            >
-              +
-            </button>
-          </span>
-        </li>
-      </ul>
-    </section>
-
-    <EsquemaAndamioSvg
-      :vanos-largo="cubicacion.conteo.vanosLargo"
-      :longitud-vano-m="cubicacion.conteo.longitudVanoM"
-      :niveles-estructura="cubicacion.conteo.nivelesEstructura"
-      :niveles-trabajo="cubicacion.conteo.nivelesTrabajo"
-      :ancho-vano-m="cubicacion.conteo.anchoVanoM"
-    />
-
-    <figure v-if="cubicacion.imagenPrincipal" class="foto-informe overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-      <img :src="cubicacion.imagenPrincipal" alt="Foto principal de la inspección" class="max-h-80 w-full object-cover print:max-h-64 print:object-contain">
-      <figcaption class="px-3 py-2 text-xs font-medium text-slate-500">
-        Foto principal de terreno
-      </figcaption>
-    </figure>
-
     <section class="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Precisión de la cubicación">
       <div class="flex items-end justify-between gap-3">
         <div>
@@ -243,6 +193,60 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
           {{ indicador.valor }}
         </p>
       </section>
+    </div>
+
+    <details class="rounded-2xl border border-slate-200 print:hidden">
+      <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
+        Corregir vanos o niveles detectados
+      </summary>
+      <div class="px-4 pb-4">
+        <p class="text-sm leading-5 text-slate-500">
+          Ajusta vanos y niveles. El largo, el alto, el volumen, la superficie, el despiece y el esquema se recalculan al instante.
+        </p>
+        <ul class="mt-3 space-y-2">
+          <li v-for="campo in conteoCampos" :key="campo.clave" class="flex items-center justify-between gap-3">
+            <span class="text-sm font-semibold text-slate-800">{{ campo.etiqueta }}</span>
+            <span class="flex items-center gap-1">
+              <button
+                type="button"
+                class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800 disabled:opacity-40"
+                :aria-label="`Quitar un ${campo.etiqueta}`"
+                :disabled="cubicacion.conteo[campo.clave] <= campo.minimo"
+                @click="ajustarConteo(campo.clave, -1)"
+              >
+                −
+              </button>
+              <span class="w-8 text-center text-base font-bold tabular-nums text-slate-900">{{ cubicacion.conteo[campo.clave] }}</span>
+              <button
+                type="button"
+                class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800 disabled:opacity-40"
+                :aria-label="`Agregar un ${campo.etiqueta}`"
+                :disabled="cubicacion.conteo[campo.clave] >= campo.maximo"
+                @click="ajustarConteo(campo.clave, 1)"
+              >
+                +
+              </button>
+            </span>
+          </li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+      <figure v-if="cubicacion.imagenPrincipal" class="foto-informe overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+        <img :src="cubicacion.imagenPrincipal" alt="Foto principal de la inspección" class="mx-auto max-h-[210px] w-full object-contain print:max-h-64">
+        <figcaption class="px-3 py-2 text-xs font-medium text-slate-500">
+          Foto principal de terreno
+        </figcaption>
+      </figure>
+      <EsquemaAndamioSvg
+        :class="cubicacion.imagenPrincipal ? '' : 'md:col-span-2'"
+        :vanos-largo="cubicacion.conteo.vanosLargo"
+        :longitud-vano-m="cubicacion.conteo.longitudVanoM"
+        :niveles-estructura="cubicacion.conteo.nivelesEstructura"
+        :niveles-trabajo="cubicacion.conteo.nivelesTrabajo"
+        :ancho-vano-m="cubicacion.conteo.anchoVanoM"
+      />
     </div>
 
     <section v-if="cubicacion.costoClp != null" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">

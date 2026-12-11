@@ -19,13 +19,13 @@ const recortado = computed(() => props.vanosLargo > MAX_VANOS || props.nivelesEs
 const largoTotal = computed(() => props.vanosLargo * props.longitudVanoM)
 const altoTotal = computed(() => props.nivelesEstructura * ALTO_NIVEL_M)
 
-const margen = { izq: 8, sup: 8, der: 78, inf: 28 }
+const margen = { izq: 68, sup: 8, der: 138, inf: 28 }
 const anchoGrilla = computed(() => vanos.value * CELDA)
 const altoGrilla = computed(() => niveles.value * CELDA)
+const anchoSvg = computed(() => margen.izq + anchoGrilla.value + margen.der)
 const viewBox = computed(() => {
-  const ancho = margen.izq + anchoGrilla.value + margen.der
   const alto = margen.sup + altoGrilla.value + margen.inf
-  return `0 0 ${ancho} ${alto}`
+  return `0 0 ${anchoSvg.value} ${alto}`
 })
 
 function conBandeja(filaDesdeArriba: number) {
@@ -39,15 +39,15 @@ function metros(valor: number) {
 </script>
 
 <template>
-  <section class="esquema-referencial rounded-2xl border border-slate-200 bg-white p-4" aria-label="Esquema referencial del conteo">
-    <h3 class="text-base font-bold text-slate-900">
+  <section class="esquema-referencial h-full rounded-2xl border border-slate-200 bg-white p-3" aria-label="Esquema referencial del conteo">
+    <h3 class="text-sm font-bold text-slate-900">
       Esquema referencial del conteo
     </h3>
-    <p class="mt-1 text-sm leading-5 text-slate-500">
+    <p class="mt-0.5 text-xs leading-4 text-slate-500">
       Alzado frontal. Las cotas usan el conteo completo.
     </p>
     <svg
-      class="mt-3 h-auto w-full"
+      class="mx-auto mt-2 h-auto max-h-[210px] w-auto"
       :viewBox="viewBox"
       role="img"
       :aria-label="`Alzado de ${vanosLargo} vanos y ${nivelesEstructura} niveles`"
@@ -81,7 +81,7 @@ function metros(valor: number) {
         stroke="#2563eb"
       />
       <text
-        :x="margen.izq + anchoGrilla / 2"
+        :x="anchoSvg / 2"
         :y="margen.sup + altoGrilla + 26"
         text-anchor="middle"
         fill="#1e293b"
@@ -113,7 +113,7 @@ function metros(valor: number) {
         Alto {{ metros(altoTotal) }} m
       </text>
     </svg>
-    <p class="mt-2 text-sm text-slate-700">
+    <p class="mt-1 text-xs text-slate-700">
       Ancho de vano (profundidad): {{ metros(anchoVanoM) }} m
     </p>
     <p v-if="recortado" class="mt-1 text-xs leading-5 text-slate-500">
