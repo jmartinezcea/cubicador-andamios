@@ -39,7 +39,7 @@ const errorArchivo = ref('')
 const inputCamara = ref<HTMLInputElement | null>(null)
 const inputGaleria = ref<HTMLInputElement | null>(null)
 
-const campo = 'mt-1 w-full rounded-2xl border border-slate-200/70 bg-slate-50 px-3 py-3 text-base text-slate-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-emerald-400'
+const campo = 'mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-base text-slate-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-blue-600'
 
 const sucio = computed(() => imagenes.value.length > 0
   || identificador.value.trim() !== ''
@@ -165,37 +165,39 @@ function enviar() {
 <template>
   <form class="space-y-5" @submit.prevent="enviar">
     <div
-      class="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-gradient-to-br from-emerald-50 via-white to-cyan-50 px-4 py-8 text-center text-slate-900"
+      class="relative overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-slate-900"
       @dragover.prevent
       @drop.prevent="alSoltar"
     >
-      <span class="pointer-events-none absolute left-3 top-3 h-7 w-7 border-l-2 border-t-2 border-emerald-500" aria-hidden="true" />
-      <span class="pointer-events-none absolute right-3 top-3 h-7 w-7 border-r-2 border-t-2 border-cyan-500" aria-hidden="true" />
-      <span class="pointer-events-none absolute bottom-3 left-3 h-7 w-7 border-b-2 border-l-2 border-cyan-500" aria-hidden="true" />
-      <span class="pointer-events-none absolute bottom-3 right-3 h-7 w-7 border-b-2 border-r-2 border-emerald-500" aria-hidden="true" />
-      <div v-if="enviando" class="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-escaneo bg-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.85)]" aria-hidden="true" />
-      <div class="mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-white text-emerald-600 shadow-lg shadow-emerald-200/70" aria-hidden="true">
-        <svg viewBox="0 0 24 24" class="h-9 w-9" fill="none" stroke="currentColor" stroke-width="1.7">
+      <div v-if="enviando" class="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-escaneo bg-blue-600" aria-hidden="true" />
+      <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-slate-200 bg-white text-blue-600" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.7">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4V8.5z" />
           <circle cx="12" cy="13.5" r="3.2" />
         </svg>
       </div>
-      <p class="mt-3 text-base font-semibold">
+      <p class="mt-3 text-base font-extrabold tracking-tight text-slate-900">
         Visor de terreno
       </p>
       <p class="mt-1 text-sm text-slate-500">
         Hasta 4 fotos. JPEG, PNG o WebP. También puedes soltarlas aquí.
       </p>
+      <span
+        v-if="imagenes.length && !enviando"
+        class="mt-3 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+      >
+        Listo para analizar
+      </span>
       <button
         type="button"
-        class="mt-4 min-h-14 w-full rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-4 text-base font-bold text-white shadow-lg shadow-emerald-500/25 transition hover:brightness-105"
+        class="mt-4 min-h-14 w-full rounded-xl bg-blue-600 px-4 py-4 text-base font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
         @click="inputCamara?.click()"
       >
         Tomar foto en terreno
       </button>
       <button
         type="button"
-        class="mt-2 min-h-12 w-full rounded-2xl border border-slate-200/70 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-cyan-300"
+        class="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
         @click="inputGaleria?.click()"
       >
         Elegir de galería
@@ -223,7 +225,7 @@ function enviar() {
     <ul v-if="imagenes.length" class="grid grid-cols-3 gap-3 sm:grid-cols-4">
       <li v-for="(imagen, indice) in imagenes" :key="imagen.id" class="relative aspect-square">
         <img :src="imagen.dataUrl" alt="" class="h-full w-full rounded-xl object-cover">
-        <span v-if="indice === 0" class="absolute bottom-1.5 left-1.5 rounded-md bg-gradient-to-r from-emerald-500 to-cyan-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+        <span v-if="indice === 0" class="absolute bottom-1.5 left-1.5 rounded-md bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
           Foto principal
         </span>
         <button
@@ -356,7 +358,7 @@ function enviar() {
     <div class="flex flex-col gap-2 sm:flex-row">
       <button
         type="submit"
-        class="relative inline-flex min-h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-4 text-base font-bold text-white shadow-lg shadow-emerald-500/25 transition hover:brightness-105 disabled:cursor-wait disabled:opacity-80"
+        class="relative inline-flex min-h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl bg-blue-600 px-4 py-4 text-base font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-80"
         :class="imagenes.length ? 'max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:z-20' : ''"
         :disabled="enviando"
         :aria-busy="enviando"
@@ -371,7 +373,7 @@ function enviar() {
       <button
         v-if="mostrarLimpiar"
         type="button"
-        class="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-slate-200/70 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-700"
+        class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
         @click="emit('limpiar')"
       >
         <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

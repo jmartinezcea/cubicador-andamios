@@ -2,7 +2,7 @@
 import type { Cubicacion, SolicitudCubicacion } from '#shared/types/cubicacion'
 import { ejemplosCubicacion } from '../data/ejemplosCubicacion'
 
-useHead({ title: 'Cubicador Pro' })
+useHead({ title: 'Cubicador Online' })
 
 const { autenticado, salir } = useAcceso()
 const { entradas, activa, listo, cargar, seleccionar, anteponer, actualizar, cerrar } = useHistorialCubicacion()
@@ -109,38 +109,42 @@ function formato(valor: number) {
 
 <template>
   <AccesoRestringido v-if="autenticado === false" />
-  <div v-else-if="autenticado" class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900 antialiased">
-    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.2),transparent_42%),radial-gradient(ellipse_at_top_right,rgba(14,165,233,0.16),transparent_36%)]" aria-hidden="true" />
-    <header class="no-imprimir sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 text-slate-900 backdrop-blur-xl print:hidden">
-      <div class="relative mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-        <div class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/25" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
+  <div v-else-if="autenticado" class="min-h-screen bg-white text-slate-900 antialiased">
+    <header class="no-imprimir sticky top-0 z-30 border-b border-slate-100 bg-white print:hidden">
+      <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+        <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" d="M5 21V4M10 21V4M15 21V4M19 21V4M5 8h14M5 13h14M5 18h14" />
           </svg>
         </div>
         <div class="min-w-0 flex-1">
-          <h1 class="text-lg font-bold leading-tight tracking-tight">
-            Cubicador Pro
-          </h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg">
+              Cubicador Online
+            </h1>
+            <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+              En línea
+            </span>
+          </div>
           <p class="text-xs leading-4 text-slate-500">
-            Inspección Estructural · Chile
+            Inspección y cubicación · Chile
           </p>
         </div>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-2xl border border-slate-200/70 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-emerald-300"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           aria-haspopup="dialog"
           :aria-expanded="historialAbierto"
           @click="historialAbierto = true"
         >
           Historial
-          <span v-if="listo" class="grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-1 text-xs font-bold tabular-nums text-white">
+          <span v-if="listo" class="grid h-5 min-w-5 place-items-center rounded-full bg-blue-600 px-1 text-xs font-bold tabular-nums text-white">
             {{ entradas.length }}
           </span>
         </button>
         <button
           type="button"
-          class="shrink-0 rounded-2xl border border-slate-200/70 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-cyan-300"
+          class="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           @click="cerrarSesion"
         >
           Salir
@@ -148,8 +152,8 @@ function formato(valor: number) {
       </div>
     </header>
 
-    <main class="mx-auto max-w-3xl px-4 py-5">
-      <section aria-label="Captura de inspección" class="no-imprimir rounded-3xl border border-slate-200/70 bg-white p-4 shadow-xl shadow-slate-200/40 sm:p-6 print:hidden">
+    <main class="mx-auto max-w-3xl bg-white px-4 py-6">
+      <section aria-label="Captura de inspección" class="no-imprimir rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg shadow-slate-200/40 sm:p-6 print:hidden">
         <CubicarForm
           ref="formulario"
           :enviando="enviando"
@@ -166,7 +170,7 @@ function formato(valor: number) {
         v-if="activa"
         id="resultado"
         aria-label="Resultado de cubicación"
-        class="relative mt-5 scroll-mt-24 rounded-3xl border border-slate-200/70 bg-white p-4 shadow-xl shadow-slate-200/40 sm:p-6"
+        class="relative mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg shadow-slate-200/40 sm:p-6"
       >
         <ResultadoCubicacion :cubicacion="activa" @actualizar="alActualizar" @limpiar="limpiarInspeccion" />
       </section>
@@ -209,7 +213,7 @@ function formato(valor: number) {
                   <button
                     type="button"
                     class="w-full rounded-2xl border px-3 py-3 text-left"
-                    :class="activa?.id === ejemplo.id ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200/70 hover:border-cyan-300 hover:bg-cyan-50/40'"
+                    :class="activa?.id === ejemplo.id ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'"
                     @click="abrirCaso(casoEjemplo(ejemplo))"
                   >
                     <span class="block font-semibold text-slate-900">{{ casoEjemplo(ejemplo).identificador }}</span>
@@ -229,7 +233,7 @@ function formato(valor: number) {
                   <button
                     type="button"
                     class="w-full rounded-2xl border px-3 py-3 text-left"
-                    :class="activa?.id === entrada.id ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200/70 hover:border-cyan-300 hover:bg-cyan-50/40'"
+                    :class="activa?.id === entrada.id ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'"
                     @click="abrirCaso(entrada)"
                   >
                     <span class="block font-semibold text-slate-900">{{ entrada.identificador }}</span>
@@ -248,7 +252,7 @@ function formato(valor: number) {
       </div>
     </Teleport>
   </div>
-  <div v-else class="min-h-screen bg-slate-50" />
+  <div v-else class="min-h-screen bg-white" />
 </template>
 
 <style>
