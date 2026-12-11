@@ -38,6 +38,7 @@ const errores = reactive<Record<string, string>>({})
 const errorArchivo = ref('')
 const inputCamara = ref<HTMLInputElement | null>(null)
 const inputGaleria = ref<HTMLInputElement | null>(null)
+const opcionales = ref<HTMLDetailsElement | null>(null)
 
 const campo = 'mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-base text-slate-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-blue-600'
 
@@ -128,6 +129,14 @@ function quitar(id: string) {
   imagenes.value = imagenes.value.filter(imagen => imagen.id !== id)
 }
 
+function identificadorAutomatico(fecha = new Date()) {
+  const dia = String(fecha.getDate()).padStart(2, '0')
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
+  const hora = String(fecha.getHours()).padStart(2, '0')
+  const minuto = String(fecha.getMinutes()).padStart(2, '0')
+  return `Inspección ${dia}/${mes} ${hora}:${minuto}`
+}
+
 function enviar() {
   if (props.enviando) return
   limpiarErrores()
@@ -143,11 +152,12 @@ function enviar() {
   const tarifa = numeroOpcional(tarifaClp.value, 'tarifaClp', 'La tarifa')
 
   if (Object.keys(errores).length > 0 || [largos, anchos, altos, nivelesNumero, dias, tarifa].includes(undefined)) {
+    if (opcionales.value && Object.keys(errores).some(clave => clave !== 'imagenes')) opcionales.value.open = true
     return
   }
 
   emit('enviar', {
-    identificador: identificador.value.trim(),
+    identificador: identificador.value.trim() || identificadorAutomatico(),
     sistema: sistema.value,
     largoM: largos ?? null,
     anchoM: anchos ?? null,
@@ -246,44 +256,72 @@ function enviar() {
       {{ errorArchivo }}
     </p>
 
-    <div>
-      <label class="block text-sm font-semibold text-slate-700" for="identificador">Ubicación / TAG</label>
-      <input
-        id="identificador"
-        v-model="identificador"
-        maxlength="120"
-        autocomplete="off"
-        :class="campo"
-        placeholder="Caldera Recuperadora - Nivel 3"
+    <div v-if="barraFlotante" class="h-24 sm:hidden" aria-hidden="true" />
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <button
+        type="submit"
+        class="relative inline-flex min-h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl bg-blue-600 px-4 py-4 text-base font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-80"
+        :class="barraFlotante ? 'max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:z-20' : ''"
+        :disabled="enviando"
+        :aria-busy="enviando"
       >
+        <span v-if="enviando" class="absolute inset-0 animate-pulse bg-white/25" aria-hidden="true" />
+        <svg v-if="enviando" viewBox="0 0 24 24" class="relative h-5 w-5 animate-spin" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" class="opacity-25" stroke="currentColor" stroke-width="3" />
+          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <span class="relative">{{ enviando ? 'Analizando geometría y despiece...' : 'Analizar estructura' }}</span>
+      </button>
+      <button
+        v-if="mostrarLimpiar"
+        type="button"
+        class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+        @click="emit('limpiar')"
+      >
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" d="M3 12a9 9 0 1 0 3-6.7" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 4v5h5" />
+        </svg>
+        Limpiar / Nueva inspección
+      </button>
     </div>
 
-    <div>
-      <label class="block text-sm font-semibold text-slate-700" for="notas">Notas rápidas</label>
-      <textarea
-        id="notas"
-        v-model="notas"
-        maxlength="2000"
-        rows="2"
-        :class="campo"
-        placeholder="Cañerías, desniveles, acceso"
-      />
-      <p v-if="errores.notas" role="alert" class="mt-1 text-sm text-red-700">
-        {{ errores.notas }}
-      </p>
-    </div>
-
-    <details class="group rounded-2xl border border-slate-200 bg-white">
+    <details ref="opcionales" class="group rounded-2xl border border-slate-200 bg-white">
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
-        <span>Medidas y tarifa opcionales</span>
+        <span>Datos opcionales (TAG, notas y medidas)</span>
         <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
         </svg>
       </summary>
       <div class="space-y-3 border-t border-slate-200 px-4 py-4">
         <p class="text-xs leading-5 text-slate-500">
-          Si las conoces, mejoran la certeza. Si no, el cálculo sale solo de la foto.
+          Si las conoces, mejoran la certeza. Si no escribes un TAG, la inspección queda con la fecha y la hora.
         </p>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700" for="identificador">Ubicación / TAG</label>
+          <input
+            id="identificador"
+            v-model="identificador"
+            maxlength="120"
+            autocomplete="off"
+            :class="campo"
+            placeholder="Caldera Recuperadora - Nivel 3"
+          >
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700" for="notas">Notas rápidas</label>
+          <textarea
+            id="notas"
+            v-model="notas"
+            maxlength="2000"
+            rows="2"
+            :class="campo"
+            placeholder="Cañerías, desniveles, acceso"
+          />
+          <p v-if="errores.notas" role="alert" class="mt-1 text-sm text-red-700">
+            {{ errores.notas }}
+          </p>
+        </div>
         <div>
           <label class="block text-sm font-semibold text-slate-700" for="sistema">Sistema de andamio</label>
           <select id="sistema" v-model="sistema" :class="campo">
@@ -354,36 +392,6 @@ function enviar() {
         </div>
       </div>
     </details>
-
-    <div v-if="barraFlotante" class="h-24 sm:hidden" aria-hidden="true" />
-    <div class="flex flex-col gap-2 sm:flex-row">
-      <button
-        type="submit"
-        class="relative inline-flex min-h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl bg-blue-600 px-4 py-4 text-base font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-80"
-        :class="barraFlotante ? 'max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:z-20' : ''"
-        :disabled="enviando"
-        :aria-busy="enviando"
-      >
-        <span v-if="enviando" class="absolute inset-0 animate-pulse bg-white/25" aria-hidden="true" />
-        <svg v-if="enviando" viewBox="0 0 24 24" class="relative h-5 w-5 animate-spin" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" class="opacity-25" stroke="currentColor" stroke-width="3" />
-          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-        </svg>
-        <span class="relative">{{ enviando ? 'Analizando geometría y despiece...' : 'Analizar estructura' }}</span>
-      </button>
-      <button
-        v-if="mostrarLimpiar"
-        type="button"
-        class="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-        @click="emit('limpiar')"
-      >
-        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path stroke-linecap="round" d="M3 12a9 9 0 1 0 3-6.7" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 4v5h5" />
-        </svg>
-        Limpiar / Nueva inspección
-      </button>
-    </div>
   </form>
 </template>
 

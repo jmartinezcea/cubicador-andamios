@@ -1,6 +1,6 @@
 import OpenAI from 'openai'
 import { MAX_CUERPO_BYTES, MODELO_POR_DEFECTO, MODELOS } from '#shared/types/cubicacion'
-import { aplicarDespieceEstandarChile } from '#shared/utils/despieceChile'
+import { generarDespieceDeterminista } from '#shared/utils/despieceDeterminista'
 import { pesoTotalKg } from '#shared/utils/metricasCubicacion'
 import { normalizarRespuestaModelo, validarSolicitud } from '#shared/utils/validarCubicacion'
 import { PROMPT_CUBICACION, textoSolicitud } from '../utils/promptCubicacion'
@@ -86,7 +86,7 @@ export default defineEventHandler(async (event) => {
 
     const cubicacion = normalizarRespuestaModelo(crudo, solicitud.valor)
     if (!cubicacion.ok) return errorJson(event, 502, cubicacion.error)
-    const despiece = aplicarDespieceEstandarChile(cubicacion.valor.despiece)
+    const despiece = generarDespieceDeterminista(cubicacion.valor.conteo)
     return {
       ...cubicacion.valor,
       despiece,

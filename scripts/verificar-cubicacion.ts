@@ -242,6 +242,36 @@ for (const ejemplo of ejemplos) {
   else igual(`costo ${ejemplo.identificador}`, normalizado.valor.costoClp, ejemplo.costoClp)
 }
 
+const { generarDespieceDeterminista } = await import('../shared/utils/despieceDeterminista.ts')
+const catalogo = generarDespieceDeterminista({
+  vanosLargo: 2,
+  vanosAncho: 1,
+  longitudVanoM: 3.07,
+  anchoVanoM: 1.09,
+  nivelesEstructura: 2,
+  nivelesTrabajo: 2,
+})
+const cantidadCatalogo = (tipo: string) => catalogo.find(linea => linea.tipo === tipo)?.cantidad
+igual('pies derechos de catálogo', cantidadCatalogo('Pies derechos'), 12)
+igual('husillos de catálogo', cantidadCatalogo('Husillos con placa base'), 6)
+igual('collarines de catálogo', cantidadCatalogo('Collarines de arranque'), 6)
+igual('largueros de catálogo', cantidadCatalogo('Largueros'), 12)
+igual('travesaños de catálogo', cantidadCatalogo('Travesaños'), 9)
+igual('diagonales de catálogo', cantidadCatalogo('Diagonales'), 4)
+igual('bandejas anchas de catálogo', cantidadCatalogo('Bandejas metálicas'), 12)
+igual('rodapiés de catálogo', cantidadCatalogo('Rodapiés'), 12)
+igual('escalerillas de catálogo', cantidadCatalogo('Escalerillas de acceso'), 2)
+igual('peso de catálogo', pesoTotalKg(catalogo), 546.1)
+const angostas = generarDespieceDeterminista({
+  vanosLargo: 3,
+  vanosAncho: 1,
+  longitudVanoM: 2.57,
+  anchoVanoM: 0.73,
+  nivelesEstructura: 3,
+  nivelesTrabajo: 2,
+})
+igual('bandejas angostas de catálogo', angostas.find(linea => linea.tipo === 'Bandejas metálicas')?.cantidad, 12)
+
 if (fallos.length > 0) {
   console.error(fallos.join('\n'))
   process.exit(1)
