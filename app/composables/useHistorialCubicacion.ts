@@ -1,7 +1,8 @@
-import { TIPOS_PIEZA, type Cubicacion } from '#shared/types/cubicacion'
-import { ejemplosCubicacion } from '../data/ejemplosCubicacion'
+import type { Cubicacion } from '#shared/types/cubicacion'
 
 export const CLAVE_HISTORIAL = 'cubicador-andamios:historial-v4'
+
+const IDS_DEMO = new Set(['ejemplo-caldera', 'ejemplo-evaporadores'])
 
 export function useHistorialCubicacion() {
   const entradas = useState<Cubicacion[]>('historial-cubicacion', () => [])
@@ -16,25 +17,20 @@ export function useHistorialCubicacion() {
   function cargar() {
     if (!import.meta.client) return
     const guardado = localStorage.getItem(CLAVE_HISTORIAL)
-    if (guardado === null) {
-      persistir(ejemplosCubicacion())
-    }
-    else {
+    let lista: Cubicacion[] = []
+    if (guardado !== null) {
       try {
         const parsed = JSON.parse(guardado) as unknown
-        entradas.value = Array.isArray(parsed) ? parsed as Cubicacion[] : []
+        lista = Array.isArray(parsed) ? parsed as Cubicacion[] : []
       }
       catch {
-        entradas.value = []
+        lista = []
       }
     }
-    const vigentes = new Set<string>(TIPOS_PIEZA)
-    const ejemplos = new Map(ejemplosCubicacion().map(ejemplo => [ejemplo.id, ejemplo]))
-    const actualizadas = entradas.value.map((item) => {
-      const obsoleto = item.despiece.some(linea => !vigentes.has(linea.tipo))
-      return obsoleto ? ejemplos.get(item.id) ?? item : item
-    })
-    if (actualizadas.some((item, indice) => item !== entradas.value[indice])) persistir(actualizadas)
+    const reales = lista.filter(item => !IDS_DEMO.has(item.id))
+    if (reales.length !== lista.length) persistir(reales)
+    else entradas.value = reales
+    if (activaId.value && !reales.some(item => item.id === activaId.value)) activaId.value = null
     listo.value = true
   }
 
@@ -55,24 +51,14 @@ export function useHistorialCubicacion() {
     persistir(entradas.value.map(item => item.id === cubicacion.id ? cubicacion : item))
   }
 
-  function idsEjemplo() {
-    return new Set(ejemplosCubicacion().map(ejemplo => ejemplo.id))
-  }
-
   function eliminar(id: string) {
-    const protegidos = idsEjemplo()
-    if (protegidos.has(id)) return
     persistir(entradas.value.filter(item => item.id !== id))
     if (activaId.value === id) activaId.value = null
   }
 
   function vaciarDispositivo() {
-    const ejemplos = ejemplosCubicacion()
-    const protegidos = new Set(ejemplos.map(ejemplo => ejemplo.id))
-    const conservados = entradas.value.filter(item => protegidos.has(item.id))
-    const presentes = new Set(conservados.map(item => item.id))
-    persistir([...conservados, ...ejemplos.filter(ejemplo => !presentes.has(ejemplo.id))])
-    if (activaId.value && !protegidos.has(activaId.value)) activaId.value = null
+    persistir([])
+    activaId.value = null
   }
 
   const activa = computed(() => entradas.value.find(item => item.id === activaId.value) ?? null)

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Cubicacion, SolicitudCubicacion } from '#shared/types/cubicacion'
-import { ejemplosCubicacion } from '../data/ejemplosCubicacion'
 
 useHead({ title: 'Cubicador Online' })
 
@@ -13,9 +12,7 @@ const confirmarBorrado = ref(false)
 const formulario = ref<{ reiniciar: () => void } | null>(null)
 let temporizadorBorrado = 0
 
-const ejemplos = ejemplosCubicacion()
-const idsEjemplo = new Set(ejemplos.map(ejemplo => ejemplo.id))
-const guardados = computed(() => entradas.value.filter(entrada => !idsEjemplo.has(entrada.id)))
+const guardados = computed(() => entradas.value)
 
 function cancelarConfirmacion() {
   confirmarBorrado.value = false
@@ -48,10 +45,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onEscape)
   cancelarConfirmacion()
 })
-
-function casoEjemplo(ejemplo: Cubicacion) {
-  return entradas.value.find(entrada => entrada.id === ejemplo.id) ?? ejemplo
-}
 
 function desplazar(destino: 'resultado' | 'inicio') {
   const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -167,7 +160,7 @@ function formato(valor: number) {
           @click="historialAbierto = true"
         >
           Historial
-          <span v-if="listo" class="grid h-5 min-w-5 place-items-center rounded-full bg-blue-600 px-1 text-xs font-bold tabular-nums text-white">
+          <span v-if="listo && entradas.length" class="grid h-5 min-w-5 place-items-center rounded-full bg-blue-600 px-1 text-xs font-bold tabular-nums text-white">
             {{ entradas.length }}
           </span>
         </button>
@@ -220,7 +213,7 @@ function formato(valor: number) {
                 Historial
               </h2>
               <p class="text-xs text-slate-500">
-                Casos de ejemplo y inspecciones de este dispositivo
+                Inspecciones guardadas en este dispositivo
               </p>
             </div>
             <button
@@ -233,26 +226,6 @@ function formato(valor: number) {
             </button>
           </div>
           <div class="flex-1 space-y-6 overflow-y-auto px-4 py-4">
-            <section aria-label="Casos de ejemplo">
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Casos de ejemplo
-              </h3>
-              <ul class="mt-2 space-y-2">
-                <li v-for="ejemplo in ejemplos" :key="ejemplo.id">
-                  <button
-                    type="button"
-                    class="w-full rounded-2xl border px-3 py-3 text-left"
-                    :class="activa?.id === ejemplo.id ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'"
-                    @click="abrirCaso(casoEjemplo(ejemplo))"
-                  >
-                    <span class="block font-semibold text-slate-900">{{ casoEjemplo(ejemplo).identificador }}</span>
-                    <span class="mt-0.5 block text-xs text-slate-500">
-                      {{ casoEjemplo(ejemplo).sistema }} · {{ casoEjemplo(ejemplo).certezaPorcentaje }}% · {{ formato(casoEjemplo(ejemplo).volumenNetoM3) }} m³
-                    </span>
-                  </button>
-                </li>
-              </ul>
-            </section>
             <section aria-label="Inspecciones guardadas">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -294,7 +267,7 @@ function formato(valor: number) {
                 </li>
               </ul>
               <p v-else class="mt-2 rounded-2xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500">
-                Aún no hay inspecciones guardadas en este dispositivo
+                Aún no hay inspecciones realizadas en este dispositivo.
               </p>
             </section>
           </div>
