@@ -55,7 +55,27 @@ export function useHistorialCubicacion() {
     persistir(entradas.value.map(item => item.id === cubicacion.id ? cubicacion : item))
   }
 
+  function idsEjemplo() {
+    return new Set(ejemplosCubicacion().map(ejemplo => ejemplo.id))
+  }
+
+  function eliminar(id: string) {
+    const protegidos = idsEjemplo()
+    if (protegidos.has(id)) return
+    persistir(entradas.value.filter(item => item.id !== id))
+    if (activaId.value === id) activaId.value = null
+  }
+
+  function vaciarDispositivo() {
+    const ejemplos = ejemplosCubicacion()
+    const protegidos = new Set(ejemplos.map(ejemplo => ejemplo.id))
+    const conservados = entradas.value.filter(item => protegidos.has(item.id))
+    const presentes = new Set(conservados.map(item => item.id))
+    persistir([...conservados, ...ejemplos.filter(ejemplo => !presentes.has(ejemplo.id))])
+    if (activaId.value && !protegidos.has(activaId.value)) activaId.value = null
+  }
+
   const activa = computed(() => entradas.value.find(item => item.id === activaId.value) ?? null)
 
-  return { entradas, activaId, activa, listo, cargar, seleccionar, anteponer, actualizar, cerrar }
+  return { entradas, activaId, activa, listo, cargar, seleccionar, anteponer, actualizar, eliminar, vaciarDispositivo, cerrar }
 }

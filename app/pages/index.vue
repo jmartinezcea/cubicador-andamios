@@ -5,19 +5,33 @@ import { ejemplosCubicacion } from '../data/ejemplosCubicacion'
 useHead({ title: 'Cubicador Online' })
 
 const { autenticado, salir } = useAcceso()
-const { entradas, activa, listo, cargar, seleccionar, anteponer, actualizar, cerrar } = useHistorialCubicacion()
+const { entradas, activa, listo, cargar, seleccionar, anteponer, actualizar, eliminar, vaciarDispositivo, cerrar } = useHistorialCubicacion()
 const errorCalculo = ref('')
 const enviando = ref(false)
 const historialAbierto = ref(false)
+const confirmarBorrado = ref(false)
 const formulario = ref<{ reiniciar: () => void } | null>(null)
+let temporizadorBorrado = 0
 
 const ejemplos = ejemplosCubicacion()
 const idsEjemplo = new Set(ejemplos.map(ejemplo => ejemplo.id))
 const guardados = computed(() => entradas.value.filter(entrada => !idsEjemplo.has(entrada.id)))
 
+function cancelarConfirmacion() {
+  confirmarBorrado.value = false
+  if (!import.meta.client || !temporizadorBorrado) return
+  window.clearTimeout(temporizadorBorrado)
+  temporizadorBorrado = 0
+}
+
 watch(historialAbierto, (abierto) => {
   if (!import.meta.client) return
   document.body.style.overflow = abierto ? 'hidden' : ''
+  if (!abierto) cancelarConfirmacion()
+})
+
+watch(guardados, (lista) => {
+  if (!lista.length) cancelarConfirmacion()
 })
 
 function onEscape(evento: KeyboardEvent) {
@@ -32,6 +46,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.body.style.overflow = ''
   window.removeEventListener('keydown', onEscape)
+  cancelarConfirmacion()
 })
 
 function casoEjemplo(ejemplo: Cubicacion) {
@@ -101,6 +116,24 @@ async function limpiarInspeccion() {
 
 function alActualizar(cubicacion: Cubicacion) {
   actualizar(cubicacion)
+}
+
+function pedirBorradoHistorial() {
+  if (!guardados.value.length) return
+  if (!confirmarBorrado.value) {
+    confirmarBorrado.value = true
+    temporizadorBorrado = window.setTimeout(() => {
+      confirmarBorrado.value = false
+      temporizadorBorrado = 0
+    }, 4000)
+    return
+  }
+  cancelarConfirmacion()
+  vaciarDispositivo()
+}
+
+function eliminarGuardada(id: string) {
+  eliminar(id)
 }
 
 function formato(valor: number) {
@@ -221,14 +254,27 @@ function formato(valor: number) {
               </ul>
             </section>
             <section aria-label="Inspecciones guardadas">
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                En este dispositivo
-              </h3>
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  En este dispositivo
+                </h3>
+                <button
+                  v-if="guardados.length"
+                  type="button"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
+                  @click="pedirBorradoHistorial"
+                >
+                  <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 7h14M9 7V5h6v2M8 7l.7 13h6.6L16 7" />
+                  </svg>
+                  {{ confirmarBorrado ? '¿Confirmar?' : 'Borrar historial' }}
+                </button>
+              </div>
               <ul v-if="guardados.length" class="mt-2 space-y-2">
-                <li v-for="entrada in guardados" :key="entrada.id">
+                <li v-for="entrada in guardados" :key="entrada.id" class="relative">
                   <button
                     type="button"
-                    class="w-full rounded-2xl border px-3 py-3 text-left"
+                    class="w-full rounded-2xl border px-3 py-3 pr-11 text-left"
                     :class="activa?.id === entrada.id ? 'border-blue-600 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'"
                     @click="abrirCaso(entrada)"
                   >
@@ -237,10 +283,18 @@ function formato(valor: number) {
                       {{ entrada.sistema }} · {{ entrada.certezaPorcentaje }}% · {{ formato(entrada.volumenNetoM3) }} m³
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    class="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-lg leading-none text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    :aria-label="`Eliminar ${entrada.identificador}`"
+                    @click.stop="eliminarGuardada(entrada.id)"
+                  >
+                    ×
+                  </button>
                 </li>
               </ul>
               <p v-else class="mt-2 rounded-2xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500">
-                Todavía no hay inspecciones guardadas en este navegador.
+                Aún no hay inspecciones guardadas en este dispositivo
               </p>
             </section>
           </div>
