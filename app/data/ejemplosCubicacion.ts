@@ -24,7 +24,7 @@ function conPeso(cubicacion: Omit<Cubicacion, 'pesoTotalKg'>): Cubicacion {
   return { ...cubicacion, pesoTotalKg: pesoTotalKg(cubicacion.despiece) }
 }
 
-function cerrar(base: Omit<Cubicacion, 'pesoTotalKg' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp'> & { conteo: ConteoVisual }): Cubicacion {
+function cerrar(base: Omit<Cubicacion, 'pesoTotalKg' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal'> & { conteo: ConteoVisual }): Cubicacion {
   const metricas = metricasDesdeConteo(base.conteo)
   const certezaPorcentaje = certezaDeterminista(false, base.conteo.baseObstruida)
   const margenErrorPorcentaje = margenDesdeCerteza(certezaPorcentaje)
@@ -48,6 +48,7 @@ function cerrar(base: Omit<Cubicacion, 'pesoTotalKg' | 'dimensionesEstimadas' | 
       dias: base.diasArriendo,
       tarifaClp: base.tarifaClp,
     }),
+    imagenPrincipal: null,
   })
 }
 
@@ -85,8 +86,8 @@ export function ejemplosCubicacion(): Cubicacion[] {
         linea('Bandejas metálicas', 'Bandeja 3,07 m', 10, 4.5),
         linea('Rodapiés', 'Rodapié 3,07 m', 16, 2.3),
         linea('Husillos con placa base', 'Husillo con placa base', 8, 3.8),
-        linea('Rosetas', 'Roseta de pie derecho', 48, 0.6),
-        linea('Collarines', 'Collarín de arranque', 8, 0.4),
+        linea('Collarines de arranque', 'Collarín de arranque', 8, 0.4),
+        linea('Abrazaderas', 'Abrazadera fija', 16, 1.1),
         linea('Ménsulas', 'Ménsula de 0,73 m', 0, 6.5),
         linea('Escalerillas de acceso', 'Escalerilla de un nivel', 1, 12),
       ],
@@ -128,8 +129,8 @@ export function ejemplosCubicacion(): Cubicacion[] {
         linea('Bandejas metálicas', 'Bandeja de fachada', 8, 5),
         linea('Rodapiés', 'Rodapié de fachada', 10, 1.5),
         linea('Husillos con placa base', 'Husillo de marco', 4, 4),
-        linea('Rosetas', 'Grapa de fachada', 24, 0.5),
-        linea('Collarines', 'Collarín de marco', 8, 0.3),
+        linea('Collarines de arranque', 'Collarín de arranque', 4, 0.3),
+        linea('Abrazaderas', 'Abrazadera de fachada', 8, 0.8),
         linea('Ménsulas', 'Ménsula de fachada', 0, 5),
         linea('Escalerillas de acceso', 'Escalerilla de fachada', 1, 8),
       ],

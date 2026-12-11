@@ -31,6 +31,7 @@ import {
   pesoLineaKg,
   pesoTotalKg,
 } from './metricasCubicacion.ts'
+import { aplicarDespieceEstandarChile } from './despieceChile.ts'
 
 export type Resultado<T> = { ok: true, valor: T } | { ok: false, error: string }
 
@@ -128,8 +129,10 @@ export function normalizarRespuestaModelo(
   for (const [indice, linea] of entrada.despiece.entries()) {
     const revisada = leerLinea(linea, indice)
     if (!revisada.ok) return revisada
-    despiece.push(revisada.valor)
+    if (revisada.valor) despiece.push(revisada.valor)
   }
+  if (despiece.length === 0) return fallo('La respuesta no trae despiece.')
+  const despieceChile = aplicarDespieceEstandarChile(despiece)
 
   if (!Array.isArray(entrada.supuestos) || entrada.supuestos.some(item => typeof item !== 'string')) {
     return fallo('Los supuestos no tienen el formato esperado.')
@@ -176,14 +179,15 @@ export function normalizarRespuestaModelo(
       motivoCerteza: motivoCertezaDeterminista(certezaPorcentaje, margenErrorPorcentaje, manuales, conteo.valor.baseObstruida),
       volumenNetoM3: metricas.volumenNetoM3,
       superficiePlataformasM2: metricas.superficiePlataformasM2,
-      pesoTotalKg: pesoTotalKg(despiece),
+      pesoTotalKg: pesoTotalKg(despieceChile),
       costoClp,
       diasArriendo: solicitud.diasArriendo,
       tarifaClp: solicitud.tarifaClp,
       modoTarifa: solicitud.modoTarifa,
-      despiece,
+      despiece: despieceChile,
       supuestos,
       creadoEn: new Date().toISOString(),
+      imagenPrincipal: null,
     },
   }
 }
@@ -226,8 +230,13 @@ function leerTextos(entrada: unknown, nombre: string, minimo: number, maximo: nu
   return { ok: true, valor: textos }
 }
 
-function leerLinea(entrada: unknown, indice: number): Resultado<LineaDespiece> {
+const TIPOS_OMITIDOS = new Set(['Rosetas', 'Roseta'])
+
+function leerLinea(entrada: unknown, indice: number): Resultado<LineaDespiece | null> {
   if (!esObjeto(entrada)) return fallo(`La línea ${indice + 1} del despiece no es válida.`)
+  if (typeof entrada.tipo === 'string' && TIPOS_OMITIDOS.has(entrada.tipo.trim())) {
+    return { ok: true, valor: null }
+  }
   const tipo = tipoPieza(entrada.tipo)
   if (!tipo) return fallo('Hay una pieza cuyo tipo no está en el catálogo.')
   const descripcion = typeof entrada.descripcion === 'string' ? entrada.descripcion.trim() : ''

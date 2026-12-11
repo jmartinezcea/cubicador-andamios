@@ -1,4 +1,4 @@
-import type { Cubicacion } from '#shared/types/cubicacion'
+import { TIPOS_PIEZA, type Cubicacion } from '#shared/types/cubicacion'
 import { ejemplosCubicacion } from '../data/ejemplosCubicacion'
 
 export const CLAVE_HISTORIAL = 'cubicador-andamios:historial-v4'
@@ -28,6 +28,13 @@ export function useHistorialCubicacion() {
         entradas.value = []
       }
     }
+    const vigentes = new Set<string>(TIPOS_PIEZA)
+    const ejemplos = new Map(ejemplosCubicacion().map(ejemplo => [ejemplo.id, ejemplo]))
+    const actualizadas = entradas.value.map((item) => {
+      const obsoleto = item.despiece.some(linea => !vigentes.has(linea.tipo))
+      return obsoleto ? ejemplos.get(item.id) ?? item : item
+    })
+    if (actualizadas.some((item, indice) => item !== entradas.value[indice])) persistir(actualizadas)
     listo.value = true
   }
 

@@ -4,6 +4,7 @@ import { ejemplosCubicacion } from '../data/ejemplosCubicacion'
 
 useHead({ title: 'Cubicador Pro' })
 
+const { autenticado, salir } = useAcceso()
 const { entradas, activa, listo, cargar, seleccionar, anteponer, actualizar, cerrar } = useHistorialCubicacion()
 const errorCalculo = ref('')
 const enviando = ref(false)
@@ -63,6 +64,10 @@ async function alEnviar(solicitud: SolicitudCubicacion) {
 }
 
 function mensajeError(error: unknown): string {
+  if (error && typeof error === 'object' && 'statusCode' in error && (error as { statusCode?: number }).statusCode === 401) {
+    autenticado.value = false
+    return 'La sesión expiró. Vuelve a ingresar.'
+  }
   if (error && typeof error === 'object' && 'data' in error) {
     const data = (error as { data?: { error?: string } }).data
     if (typeof data?.error === 'string' && data.error.trim()) return data.error
@@ -77,6 +82,11 @@ async function abrirCaso(cubicacion: Cubicacion) {
   errorCalculo.value = ''
   await nextTick()
   desplazar('resultado')
+}
+
+async function cerrarSesion() {
+  historialAbierto.value = false
+  await salir()
 }
 
 async function limpiarInspeccion() {
@@ -98,8 +108,9 @@ function formato(valor: number) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-100 text-slate-900 antialiased">
-    <header class="no-imprimir sticky top-0 z-30 bg-slate-900 text-white print:hidden">
+  <AccesoRestringido v-if="autenticado === false" />
+  <div v-else-if="autenticado" class="min-h-screen bg-slate-100 text-slate-900 antialiased">
+    <header class="no-imprimir sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 text-white backdrop-blur print:hidden">
       <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
         <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-slate-950" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -111,27 +122,29 @@ function formato(valor: number) {
             Cubicador Pro
           </h1>
           <p class="text-xs leading-4 text-slate-300">
-            <span class="sm:hidden">
-              <span class="block">Inspección Estructural</span>
-              <span class="block">Estándar Chile</span>
-            </span>
-            <span class="hidden sm:inline">Inspección Estructural · Estándar Chile</span>
+            Inspección Estructural · Chile
           </p>
         </div>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm font-medium text-white hover:bg-white/10"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-sm font-medium text-white hover:bg-white/10"
           aria-haspopup="dialog"
           :aria-expanded="historialAbierto"
           @click="historialAbierto = true"
         >
           Historial
-          <span v-if="listo && guardados.length" class="rounded-full bg-white/15 px-1.5 text-xs tabular-nums">
-            {{ guardados.length }}
+          <span v-if="listo" class="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-xs font-bold tabular-nums text-slate-950">
+            {{ entradas.length }}
           </span>
         </button>
+        <button
+          type="button"
+          class="shrink-0 rounded-lg border border-white/15 px-2.5 py-2 text-sm font-medium text-white hover:bg-white/10"
+          @click="cerrarSesion"
+        >
+          Salir
+        </button>
       </div>
-      <div class="h-1 bg-amber-500" />
     </header>
 
     <main class="mx-auto max-w-3xl px-4 py-5">
@@ -234,6 +247,7 @@ function formato(valor: number) {
       </div>
     </Teleport>
   </div>
+  <div v-else class="min-h-screen bg-slate-950" />
 </template>
 
 <style>
@@ -242,6 +256,9 @@ function formato(valor: number) {
   .historial,
   .acciones {
     display: none !important;
+  }
+  .foto-informe {
+    break-inside: avoid;
   }
 }
 </style>

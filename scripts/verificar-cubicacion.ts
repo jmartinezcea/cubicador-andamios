@@ -166,6 +166,20 @@ if (solicitudOk.ok) {
   if (!alias.ok) fallos.push(`alias de pieza: ${alias.error}`)
   else igual('alias pies derechos', alias.valor.despiece[0]?.tipo, 'Pies derechos')
 
+  const conRosetas = normalizarRespuestaModelo(respuestaBase({
+    despiece: [
+      ...despieceModelo,
+      { tipo: 'Rosetas', descripcion: 'Roseta soldada al pie derecho', cantidad: 40, pesoUnitarioKg: 0.6, pesoTotalKg: 1 },
+    ],
+  }), solicitudOk.valor)
+  if (!conRosetas.ok) fallos.push(`rosetas omitidas: ${conRosetas.error}`)
+  else {
+    igual('sin línea de rosetas', conRosetas.valor.despiece.some(linea => linea.tipo === 'Rosetas' as never), false)
+    const husillos = conRosetas.valor.despiece.find(linea => linea.tipo === 'Husillos con placa base')
+    const collarines = conRosetas.valor.despiece.find(linea => linea.tipo === 'Collarines de arranque')
+    igual('collarín por husillo', collarines?.cantidad, husillos?.cantidad)
+  }
+
   const obstruida = normalizarRespuestaModelo(respuestaBase({ baseObstruida: true }), solicitudOk.valor)
   if (!obstruida.ok) fallos.push(`base obstruida: ${obstruida.error}`)
   else {

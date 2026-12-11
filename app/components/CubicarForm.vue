@@ -165,35 +165,40 @@ function enviar() {
 <template>
   <form class="space-y-5" @submit.prevent="enviar">
     <div
-      class="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 px-4 py-6 text-center"
+      class="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 px-4 py-8 text-center text-white"
       @dragover.prevent
       @drop.prevent="alSoltar"
     >
-      <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-white text-slate-700 shadow-sm ring-1 ring-slate-200" aria-hidden="true">
+      <span class="pointer-events-none absolute left-3 top-3 h-7 w-7 border-l-2 border-t-2 border-amber-500" aria-hidden="true" />
+      <span class="pointer-events-none absolute right-3 top-3 h-7 w-7 border-r-2 border-t-2 border-amber-500" aria-hidden="true" />
+      <span class="pointer-events-none absolute bottom-3 left-3 h-7 w-7 border-b-2 border-l-2 border-amber-500" aria-hidden="true" />
+      <span class="pointer-events-none absolute bottom-3 right-3 h-7 w-7 border-b-2 border-r-2 border-amber-500" aria-hidden="true" />
+      <div v-if="enviando" class="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-escaneo bg-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.9)]" aria-hidden="true" />
+      <div class="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-white/10 bg-white/5 text-amber-400" aria-hidden="true">
         <svg viewBox="0 0 24 24" class="h-9 w-9" fill="none" stroke="currentColor" stroke-width="1.7">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4V8.5z" />
           <circle cx="12" cy="13.5" r="3.2" />
         </svg>
       </div>
-      <p class="mt-3 text-base font-semibold text-slate-900">
-        Foto de la estructura
+      <p class="mt-3 text-base font-semibold">
+        Visor de terreno
       </p>
-      <p class="mt-1 text-sm text-slate-500">
+      <p class="mt-1 text-sm text-slate-400">
         Hasta 4 fotos. JPEG, PNG o WebP. También puedes soltarlas aquí.
       </p>
       <button
         type="button"
-        class="mt-4 min-h-14 w-full rounded-xl bg-amber-500 px-4 py-4 text-base font-bold text-slate-950 shadow-md hover:bg-amber-600"
+        class="mt-4 min-h-14 w-full rounded-xl bg-amber-500 px-4 py-4 text-base font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:bg-amber-400"
         @click="inputCamara?.click()"
       >
         Tomar foto en terreno
       </button>
       <button
         type="button"
-        class="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+        class="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-white px-4 py-3 text-sm font-semibold text-slate-900"
         @click="inputGaleria?.click()"
       >
-        Subir desde galería
+        Elegir de galería
       </button>
       <input
         id="camara"
@@ -216,8 +221,11 @@ function enviar() {
     </div>
 
     <ul v-if="imagenes.length" class="grid grid-cols-3 gap-3 sm:grid-cols-4">
-      <li v-for="imagen in imagenes" :key="imagen.id" class="relative aspect-square">
+      <li v-for="(imagen, indice) in imagenes" :key="imagen.id" class="relative aspect-square">
         <img :src="imagen.dataUrl" alt="" class="h-full w-full rounded-xl object-cover">
+        <span v-if="indice === 0" class="absolute bottom-1.5 left-1.5 rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-950">
+          Foto principal
+        </span>
         <button
           type="button"
           class="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-slate-950/80 text-base leading-none text-white"
@@ -344,18 +352,21 @@ function enviar() {
       </div>
     </details>
 
+    <div v-if="imagenes.length" class="h-24 sm:hidden" aria-hidden="true" />
     <div class="flex flex-col gap-2 sm:flex-row">
       <button
         type="submit"
-        class="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-4 text-base font-bold text-slate-950 shadow-md hover:bg-amber-600 disabled:cursor-wait disabled:opacity-80"
+        class="relative inline-flex min-h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl bg-amber-500 px-4 py-4 text-base font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:bg-amber-400 disabled:cursor-wait disabled:opacity-80"
+        :class="imagenes.length ? 'max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:z-20' : ''"
         :disabled="enviando"
         :aria-busy="enviando"
       >
-        <svg v-if="enviando" viewBox="0 0 24 24" class="h-5 w-5 animate-spin" fill="none" aria-hidden="true">
+        <span v-if="enviando" class="absolute inset-0 animate-pulse bg-amber-300/30" aria-hidden="true" />
+        <svg v-if="enviando" viewBox="0 0 24 24" class="relative h-5 w-5 animate-spin" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="9" class="opacity-25" stroke="currentColor" stroke-width="3" />
           <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
         </svg>
-        {{ enviando ? 'Analizando geometría y despiece...' : 'Cubicar desde la foto' }}
+        <span class="relative">{{ enviando ? 'Analizando geometría y despiece...' : 'Analizar estructura' }}</span>
       </button>
       <button
         v-if="mostrarLimpiar"
@@ -372,3 +383,13 @@ function enviar() {
     </div>
   </form>
 </template>
+
+<style>
+@keyframes escaneo {
+  0% { top: 0; }
+  100% { top: 100%; }
+}
+.animate-escaneo {
+  animation: escaneo 1.4s ease-in-out infinite alternate;
+}
+</style>

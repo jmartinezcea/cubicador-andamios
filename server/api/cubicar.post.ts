@@ -1,5 +1,7 @@
 import OpenAI from 'openai'
 import { MAX_CUERPO_BYTES, MODELO_POR_DEFECTO, MODELOS } from '#shared/types/cubicacion'
+import { aplicarDespieceEstandarChile } from '#shared/utils/despieceChile'
+import { pesoTotalKg } from '#shared/utils/metricasCubicacion'
 import { normalizarRespuestaModelo, validarSolicitud } from '#shared/utils/validarCubicacion'
 import { PROMPT_CUBICACION, textoSolicitud } from '../utils/promptCubicacion'
 
@@ -84,7 +86,13 @@ export default defineEventHandler(async (event) => {
 
     const cubicacion = normalizarRespuestaModelo(crudo, solicitud.valor)
     if (!cubicacion.ok) return errorJson(event, 502, cubicacion.error)
-    return cubicacion.valor
+    const despiece = aplicarDespieceEstandarChile(cubicacion.valor.despiece)
+    return {
+      ...cubicacion.valor,
+      despiece,
+      pesoTotalKg: pesoTotalKg(despiece),
+      imagenPrincipal: solicitud.valor.imagenes[0]?.dataUrl ?? null,
+    }
   }
   catch (error) {
     console.error('Fallo de cubicación', error instanceof Error ? error.name : 'Error')

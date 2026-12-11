@@ -14,8 +14,9 @@ Cuenta solo módulos estándar, usando una persona de cerca de 1,75 m como escal
 - "baseObstruida": true si hay objetos tapando el apoyo al suelo; si no, false.
 Si el usuario aportó cotas, elige el vano estándar más cercano. No copies la cota libre.
 
-Nombra las piezas solo con esta terminología: pies derechos, largueros, travesaños, diagonales, bandejas metálicas, rodapiés, husillos con placa base, rosetas, collarines, ménsulas y escalerillas de acceso.
-El despiece solo puede usar estos "tipo": "Pies derechos", "Largueros", "Travesaños", "Diagonales", "Bandejas metálicas", "Rodapiés", "Husillos con placa base", "Rosetas", "Collarines", "Ménsulas", "Escalerillas de acceso". Cada línea trae "tipo", "descripcion", "cantidad" (entero >= 0) y "pesoUnitarioKg". Los pesos son referencia de estimación, no un catálogo certificado: dilo en "supuestos".
+Nombra las piezas solo con esta terminología: pies derechos, largueros, travesaños, diagonales, bandejas metálicas, rodapiés, husillos con placa base, collarines de arranque, abrazaderas, ménsulas y escalerillas de acceso.
+Las rosetas vienen soldadas en los pies derechos: no las incluyas como ítem. Los collarines de arranque son uno por cada husillo de base. Las abrazaderas sí van como pieza aparte.
+El despiece solo puede usar estos "tipo": "Pies derechos", "Largueros", "Travesaños", "Diagonales", "Bandejas metálicas", "Rodapiés", "Husillos con placa base", "Collarines de arranque", "Abrazaderas", "Ménsulas", "Escalerillas de acceso". Cada línea trae "tipo", "descripcion", "cantidad" (entero >= 0) y "pesoUnitarioKg". Los pesos son referencia de estimación, no un catálogo certificado: dilo en "supuestos".
 
 El resto del JSON es breve:
 - "resumenEstructura": 2 líneas con el tipo de andamio y los módulos contados.

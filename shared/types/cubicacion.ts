@@ -13,8 +13,8 @@ export const TIPOS_PIEZA = [
   'Bandejas metálicas',
   'Rodapiés',
   'Husillos con placa base',
-  'Rosetas',
-  'Collarines',
+  'Collarines de arranque',
+  'Abrazaderas',
   'Ménsulas',
   'Escalerillas de acceso',
 ] as const
@@ -24,7 +24,9 @@ export const ALIAS_TIPO_PIEZA: Record<string, TipoPieza> = {
   'Horizontales': 'Largueros',
   'Plataformas metálicas': 'Bandejas metálicas',
   'Bases regulables': 'Husillos con placa base',
-  'Rosetas/Abrazaderas': 'Rosetas',
+  'Collarines': 'Collarines de arranque',
+  'Rosetas/Abrazaderas': 'Abrazaderas',
+  'Abrazaderas de andamio': 'Abrazaderas',
 }
 
 export const NIVELES_CONFIANZA = ['Alto', 'Medio', 'Bajo'] as const
@@ -134,4 +136,5 @@ export interface Cubicacion {
   despiece: LineaDespiece[]
   supuestos: string[]
   creadoEn: string
+  imagenPrincipal: string | null
 }
