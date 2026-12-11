@@ -211,8 +211,9 @@ igual('rango máximo', rangoVolumenM3(12.5, 15).maximo, 14.375)
 
 const { motivoRechazoArchivo } = await import('../shared/utils/archivosCubicacion.ts')
 igual('jpeg admitido', motivoRechazoArchivo({ type: 'image/jpeg', size: 1000 }, 0), null)
-igual('archivo no imagen', motivoRechazoArchivo({ type: 'text/plain', size: 100 }, 0), 'El archivo no es JPEG, PNG ni WebP.')
-igual('imagen de más de 8 MB', motivoRechazoArchivo({ type: 'image/png', size: 8 * 1024 * 1024 + 1 }, 1), 'La imagen supera 8 MB.')
+igual('archivo no imagen', motivoRechazoArchivo({ type: 'text/plain', size: 100 }, 0), 'Formato no permitido. Sube solo imágenes JPG, PNG o WebP de hasta 15 MB.')
+igual('heic admitido', motivoRechazoArchivo({ type: 'image/heic', size: 1000 }, 0), null)
+igual('imagen de más de 15 MB', motivoRechazoArchivo({ type: 'image/png', size: 15 * 1024 * 1024 + 1 }, 1), 'Formato no permitido. Sube solo imágenes JPG, PNG o WebP de hasta 15 MB.')
 igual('quinta imagen', motivoRechazoArchivo({ type: 'image/webp', size: 100 }, 4), 'Solo se admiten 4 imágenes.')
 
 const { ejemplosCubicacion } = await import('../app/data/ejemplosCubicacion.ts')

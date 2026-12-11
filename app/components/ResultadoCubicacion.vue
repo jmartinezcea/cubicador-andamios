@@ -2,6 +2,7 @@
 import type { Cubicacion, LineaDespiece } from '#shared/types/cubicacion'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { descargarCsv } from '../utils/exportarCsv'
+import { SUPUESTO_SIN_TARIFA } from '#shared/utils/validarCubicacion'
 
 const props = defineProps<{ cubicacion: Cubicacion }>()
 const emit = defineEmits<{
@@ -17,6 +18,13 @@ const tono = computed(() => {
 })
 
 const rango = computed(() => rangoVolumenM3(props.cubicacion.volumenNetoM3, props.cubicacion.margenErrorPorcentaje))
+
+const supuestosVisibles = computed(() => {
+  const tieneDias = props.cubicacion.diasArriendo != null
+  const tieneTarifa = props.cubicacion.tarifaClp != null
+  const cotizacionIncompleta = tieneDias !== tieneTarifa
+  return props.cubicacion.supuestos.filter(texto => texto !== SUPUESTO_SIN_TARIFA || cotizacionIncompleta)
+})
 
 const fecha = computed(() => {
   const valor = new Date(props.cubicacion.creadoEn)
@@ -220,10 +228,15 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
 
     <section>
       <div class="flex items-end justify-between gap-3">
-        <h3 class="text-base font-bold text-slate-900">
-          Despiece de materiales
-        </h3>
-        <p class="text-sm font-bold tabular-nums text-slate-900">
+        <div class="min-w-0">
+          <h3 class="text-base font-bold text-slate-900">
+            Despiece de materiales
+          </h3>
+          <p class="mt-1 text-sm leading-5 text-slate-500">
+            Estimación de piezas para pedido a bodega o transporte (puedes ajustar cantidades con + y -)
+          </p>
+        </div>
+        <p class="shrink-0 text-sm font-bold tabular-nums text-slate-900">
           {{ formato(cubicacion.pesoTotalKg) }} kg
         </p>
       </div>
@@ -281,7 +294,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         Supuestos técnicos
       </summary>
       <ul class="space-y-2 px-4 pb-2 text-sm leading-6 text-slate-700">
-        <li v-for="supuesto in cubicacion.supuestos" :key="supuesto">
+        <li v-for="supuesto in supuestosVisibles" :key="supuesto">
           {{ supuesto }}
         </li>
       </ul>

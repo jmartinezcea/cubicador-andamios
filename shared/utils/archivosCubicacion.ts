@@ -1,11 +1,14 @@
 import { MAX_IMAGEN_BYTES, MAX_IMAGENES, type MimeImagen } from '../types/cubicacion.ts'
 
+export const MENSAJE_FORMATO_IMAGEN = 'Formato no permitido. Sube solo imágenes JPG, PNG o WebP de hasta 15 MB.'
+
 export function motivoRechazoArchivo(
   archivo: { type: string, size: number },
   yaAceptadas: number,
 ): string | null {
-  if (!mimeDeArchivo(archivo.type)) return 'El archivo no es JPEG, PNG ni WebP.'
-  if (archivo.size > MAX_IMAGEN_BYTES) return 'La imagen supera 8 MB.'
+  const tipo = archivo.type.toLowerCase()
+  if (!mimeDeArchivo(tipo) && tipo !== 'image/heic') return MENSAJE_FORMATO_IMAGEN
+  if (archivo.size > MAX_IMAGEN_BYTES) return MENSAJE_FORMATO_IMAGEN
   if (yaAceptadas >= MAX_IMAGENES) return 'Solo se admiten 4 imágenes.'
   return null
 }

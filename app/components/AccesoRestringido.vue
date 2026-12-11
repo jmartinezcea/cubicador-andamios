@@ -35,14 +35,9 @@ async function enviar() {
           </svg>
         </div>
         <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-lg font-extrabold tracking-tight text-slate-900">
-              Cubicador Online
-            </p>
-            <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-              En línea
-            </span>
-          </div>
+          <p class="text-lg font-extrabold tracking-tight text-slate-900">
+            Cubicador Online
+          </p>
           <p class="text-xs text-slate-500">
             Inspección y cubicación · Chile
           </p>

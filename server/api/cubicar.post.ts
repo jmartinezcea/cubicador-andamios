@@ -1,5 +1,5 @@
 import OpenAI from 'openai'
-import { MAX_CUERPO_BYTES, MODELO_POR_DEFECTO, MODELOS } from '#shared/types/cubicacion'
+import { MAX_BASE64_IMAGEN, MAX_CUERPO_BYTES, MAX_IMAGENES, MODELO_POR_DEFECTO, MODELOS } from '#shared/types/cubicacion'
 import { generarDespieceDeterminista } from '#shared/utils/despieceDeterminista'
 import { pesoTotalKg } from '#shared/utils/metricasCubicacion'
 import { normalizarRespuestaModelo, validarSolicitud } from '#shared/utils/validarCubicacion'
@@ -10,7 +10,7 @@ const MENSAJE_PROVEEDOR = 'No se pudo completar el cálculo.'
 export default defineEventHandler(async (event) => {
   const largo = Number(getRequestHeader(event, 'content-length') || 0)
   if (largo > MAX_CUERPO_BYTES) {
-    return errorJson(event, 413, 'La solicitud supera 6 MB.')
+    return errorJson(event, 413, 'La solicitud supera 20 MB.')
   }
 
   let cuerpo: Record<string, unknown>
@@ -26,11 +26,14 @@ export default defineEventHandler(async (event) => {
   }
 
   if (JSON.stringify(cuerpo).length > MAX_CUERPO_BYTES) {
-    return errorJson(event, 413, 'La solicitud supera 6 MB.')
+    return errorJson(event, 413, 'La solicitud supera 20 MB.')
   }
 
+  const errorImagenes = validarImagenesEntrada(cuerpo.imagenes ?? cuerpo.images)
+  if (errorImagenes) return errorJson(event, 400, errorImagenes)
+
   if (typeof cuerpo.modelo !== 'string' || !cuerpo.modelo.trim()) {
-    cuerpo.modelo = process.env.OPENROUTER_MODEL || MODELO_POR_DEFECTO
+    cuerpo.modelo = process.env.OPENROUTER_MODEL?.trim() || MODELO_POR_DEFECTO
   }
 
   const solicitud = validarSolicitud(cuerpo)
@@ -99,6 +102,29 @@ export default defineEventHandler(async (event) => {
     return errorJson(event, 502, mensajeSinClave(error, clave))
   }
 })
+
+const PREFIJO_IMAGEN = /^data:image\/(?:jpeg|jpg|png|webp);base64,/i
+
+function validarImagenesEntrada(imagenes: unknown): string | null {
+  if (!Array.isArray(imagenes) || imagenes.length < 1 || imagenes.length > MAX_IMAGENES) {
+    return 'Debes enviar entre 1 y 4 imágenes.'
+  }
+  for (const imagen of imagenes) {
+    const dataUrl = typeof imagen === 'string'
+      ? imagen.trim()
+      : imagen && typeof imagen === 'object' && typeof (imagen as { dataUrl?: unknown }).dataUrl === 'string'
+        ? (imagen as { dataUrl: string }).dataUrl.trim()
+        : ''
+    if (!PREFIJO_IMAGEN.test(dataUrl)) {
+      return 'Cada imagen debe ser un data URL JPEG, JPG, PNG o WebP en base64.'
+    }
+    const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+    if (base64.length > MAX_BASE64_IMAGEN) {
+      return 'Cada imagen debe pesar como máximo 4 MB.'
+    }
+  }
+  return null
+}
 
 function mensajeSinClave(error: unknown, clave: string): string {
   const texto = error instanceof Error ? error.message : ''

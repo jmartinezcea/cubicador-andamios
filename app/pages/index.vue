@@ -118,14 +118,9 @@ function formato(valor: number) {
           </svg>
         </div>
         <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg">
-              Cubicador Online
-            </h1>
-            <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-              En línea
-            </span>
-          </div>
+          <h1 class="text-base font-extrabold leading-tight tracking-tight text-slate-900 sm:text-lg">
+            Cubicador Online
+          </h1>
           <p class="text-xs leading-4 text-slate-500">
             Inspección y cubicación · Chile
           </p>

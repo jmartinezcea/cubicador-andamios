@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
+import { MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type MimeImagen, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
 import { motivoRechazoArchivo } from '#shared/utils/archivosCubicacion'
 import { CALIDAD_JPEG, LADO_MAXIMO_IMAGEN, comprimirImagen } from '../utils/prepararImagen'
 
@@ -13,10 +13,13 @@ const emit = defineEmits<{
   limpiar: []
 }>()
 
+const LIMITE_LECTURA_DIRECTA = 2.5 * 1024 * 1024
+
 interface ImagenLista {
   id: string
   nombre: string
   dataUrl: string
+  mimeType: MimeImagen
 }
 
 const sistemaInicial: SistemaAndamio = 'Multidireccional (Layher/Peri)'
@@ -97,12 +100,15 @@ async function incorporar(archivos: File[]) {
   for (const archivo of archivos) {
     const motivo = motivoRechazoArchivo(archivo, siguientes.length)
     if (motivo) {
-      avisos.push(`${archivo.name}: ${motivo}`)
+      if (!avisos.includes(motivo)) avisos.push(motivo)
       continue
     }
     try {
-      const preparada = await comprimirImagen(archivo, LADO_MAXIMO_IMAGEN, CALIDAD_JPEG)
-      siguientes.push({ id: crypto.randomUUID(), nombre: archivo.name, dataUrl: preparada.dataUrl })
+      const heic = archivo.type.toLowerCase() === 'image/heic'
+      const preparada = !heic && archivo.size < LIMITE_LECTURA_DIRECTA
+        ? await leerImagenDirecta(archivo)
+        : await comprimirImagen(archivo, LADO_MAXIMO_IMAGEN, CALIDAD_JPEG)
+      siguientes.push({ id: crypto.randomUUID(), nombre: archivo.name, dataUrl: preparada.dataUrl, mimeType: preparada.mimeType })
     }
     catch {
       avisos.push(`${archivo.name}: no se pudo preparar la imagen.`)
@@ -127,6 +133,26 @@ function alSoltar(evento: DragEvent) {
 
 function quitar(id: string) {
   imagenes.value = imagenes.value.filter(imagen => imagen.id !== id)
+}
+
+function leerImagenDirecta(archivo: File): Promise<{ mimeType: MimeImagen, dataUrl: string }> {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader()
+    lector.onload = () => {
+      if (typeof lector.result !== 'string') {
+        reject(new Error('No se pudo leer la imagen.'))
+        return
+      }
+      const mimeType: MimeImagen = archivo.type === 'image/png'
+        ? 'image/png'
+        : archivo.type === 'image/webp'
+          ? 'image/webp'
+          : 'image/jpeg'
+      resolve({ mimeType, dataUrl: lector.result })
+    }
+    lector.onerror = () => reject(lector.error ?? new Error('No se pudo leer la imagen.'))
+    lector.readAsDataURL(archivo)
+  })
 }
 
 function identificadorAutomatico(fecha = new Date()) {
@@ -168,7 +194,7 @@ function enviar() {
     modoTarifa: modoTarifa.value,
     notas: notas.value.trim(),
     modelo: modelo.value,
-    imagenes: imagenes.value.map(imagen => ({ mimeType: 'image/jpeg', dataUrl: imagen.dataUrl })),
+    imagenes: imagenes.value.map(imagen => ({ mimeType: imagen.mimeType, dataUrl: imagen.dataUrl })),
   })
 }
 </script>
@@ -191,7 +217,7 @@ function enviar() {
         Visor de terreno
       </p>
       <p class="mt-1 text-sm text-slate-500">
-        Hasta 4 fotos. JPEG, PNG o WebP. También puedes soltarlas aquí.
+        Hasta 4 fotos · JPG, PNG o WebP (máx. 15 MB c/u)
       </p>
       <span
         v-if="imagenes.length && !enviando"
@@ -218,7 +244,7 @@ function enviar() {
         ref="inputCamara"
         class="sr-only"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,image/heic"
         capture="environment"
         @change="alElegir"
       >
@@ -227,7 +253,7 @@ function enviar() {
         ref="inputGaleria"
         class="sr-only"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,image/heic"
         multiple
         @change="alElegir"
       >
