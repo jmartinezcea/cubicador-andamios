@@ -120,6 +120,7 @@ export interface Cubicacion {
   identificador: string
   sistema: SistemaAndamio
   modelo: string
+  esAndamio: boolean
   resumenEstructura: string
   comoFunciona: string[]
   conteo: ConteoVisual

@@ -87,6 +87,16 @@ export default defineEventHandler(async (event) => {
 
     const cubicacion = normalizarRespuestaModelo(crudo, solicitud.valor)
     if (!cubicacion.ok) return errorJson(event, 502, cubicacion.error)
+    if (!cubicacion.valor.esAndamio) {
+      return {
+        ...cubicacion.valor,
+        despiece: [],
+        pesoTotalKg: 0,
+        volumenNetoM3: 0,
+        superficiePlataformasM2: 0,
+        imagenPrincipal: solicitud.valor.imagenes[0]?.dataUrl ?? null,
+      }
+    }
     const despiece = generarDespieceDeterminista(cubicacion.valor.conteo)
     return {
       ...cubicacion.valor,

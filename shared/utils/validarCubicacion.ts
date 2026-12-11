@@ -106,6 +106,7 @@ export function normalizarRespuestaModelo(
   solicitud: SolicitudCubicacion,
 ): Resultado<Cubicacion> {
   if (!esObjeto(entrada)) return fallo('La respuesta del cálculo no es un objeto.')
+  if (respuestaSinAndamio(entrada)) return cubicacionSinAndamio(entrada, solicitud)
 
   const resumenEstructura = typeof entrada.resumenEstructura === 'string' ? entrada.resumenEstructura.trim() : ''
   if (!resumenEstructura) return fallo('La respuesta no trae el resumen de la estructura.')
@@ -164,6 +165,7 @@ export function normalizarRespuestaModelo(
       identificador: solicitud.identificador,
       sistema: solicitud.sistema,
       modelo: solicitud.modelo,
+      esAndamio: true,
       resumenEstructura,
       comoFunciona: comoFunciona.valor,
       conteo: conteo.valor,
@@ -191,6 +193,73 @@ export function normalizarRespuestaModelo(
       imagenPrincipal: null,
     },
   }
+}
+
+const RESUMEN_SIN_ANDAMIO = 'No se identifica una estructura de andamio para cubicar.'
+
+function respuestaSinAndamio(entrada: Record<string, unknown>): boolean {
+  if (entrada.esAndamio === false || entrada.sinEstructura === true) return true
+  const fuente = esObjeto(entrada.conteo) ? entrada.conteo : entrada
+  return fuente.vanosLargo === 0 || fuente.nivelesEstructura === 0
+}
+
+function cubicacionSinAndamio(
+  entrada: Record<string, unknown>,
+  solicitud: SolicitudCubicacion,
+): Resultado<Cubicacion> {
+  const resumen = typeof entrada.resumenEstructura === 'string' ? entrada.resumenEstructura.trim() : ''
+  return {
+    ok: true,
+    valor: {
+      id: typeof entrada.id === 'string' && entrada.id.trim() ? entrada.id.trim() : crypto.randomUUID(),
+      identificador: solicitud.identificador,
+      sistema: solicitud.sistema,
+      modelo: solicitud.modelo,
+      esAndamio: false,
+      resumenEstructura: resumen || RESUMEN_SIN_ANDAMIO,
+      comoFunciona: textosSuaves(entrada.comoFunciona, 3),
+      conteo: {
+        vanosLargo: 0,
+        longitudVanoM: 3.07,
+        vanosAncho: 0,
+        anchoVanoM: 0.73,
+        nivelesEstructura: 0,
+        nivelesTrabajo: 0,
+        baseObstruida: false,
+      },
+      dimensionesEstimadas: {
+        largoM: 0,
+        anchoM: 0,
+        altoM: 0,
+        niveles: 0,
+        cuerposFrente: 0,
+      },
+      observacionesTerreno: textosSuaves(entrada.observacionesTerreno, 3),
+      certezaPorcentaje: 0,
+      margenErrorPorcentaje: 0,
+      motivoCerteza: 'No se detectó un andamio en la imagen.',
+      volumenNetoM3: 0,
+      superficiePlataformasM2: 0,
+      pesoTotalKg: 0,
+      costoClp: null,
+      diasArriendo: solicitud.diasArriendo,
+      tarifaClp: solicitud.tarifaClp,
+      modoTarifa: solicitud.modoTarifa,
+      despiece: [],
+      supuestos: [],
+      creadoEn: new Date().toISOString(),
+      imagenPrincipal: null,
+    },
+  }
+}
+
+function textosSuaves(entrada: unknown, maximo: number): string[] {
+  if (!Array.isArray(entrada)) return []
+  return entrada
+    .filter((item): item is string => typeof item === 'string')
+    .map(item => item.trim())
+    .filter(Boolean)
+    .slice(0, maximo)
 }
 
 function leerConteo(entrada: Record<string, unknown>): Resultado<ConteoVisual> {

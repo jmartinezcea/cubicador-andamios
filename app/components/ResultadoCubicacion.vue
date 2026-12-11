@@ -20,6 +20,8 @@ const tono = computed(() => {
 
 const rango = computed(() => rangoVolumenM3(props.cubicacion.volumenNetoM3, props.cubicacion.margenErrorPorcentaje))
 
+const sinAndamio = computed(() => props.cubicacion.esAndamio === false || props.cubicacion.despiece.length === 0)
+
 const supuestosVisibles = computed(() => {
   const tieneDias = props.cubicacion.diasArriendo != null
   const tieneTarifa = props.cubicacion.tarifaClp != null
@@ -134,7 +136,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         <button type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700" @click="emit('limpiar')">
           Nueva inspección
         </button>
-        <button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" @click="descargarCsv(cubicacion)">
+        <button v-if="!sinAndamio" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" @click="descargarCsv(cubicacion)">
           CSV
         </button>
         <button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" @click="imprimir">
@@ -143,7 +145,11 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </div>
     </header>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Precisión de la cubicación">
+    <p v-if="sinAndamio" class="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-slate-700">
+      No se detectó un andamio en la imagen. Se muestra únicamente el análisis visual descriptivo.
+    </p>
+
+    <section v-if="!sinAndamio" class="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Precisión de la cubicación">
       <div class="flex items-end justify-between gap-3">
         <div>
           <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -171,7 +177,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </p>
     </section>
 
-    <div class="grid grid-cols-2 gap-3">
+    <div v-if="!sinAndamio" class="grid grid-cols-2 gap-3">
       <section
         v-for="indicador in indicadores"
         :key="indicador.etiqueta"
@@ -195,7 +201,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </section>
     </div>
 
-    <details class="rounded-2xl border border-slate-200 print:hidden">
+    <details v-if="!sinAndamio" class="rounded-2xl border border-slate-200 print:hidden">
       <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
         Corregir vanos o niveles detectados
       </summary>
@@ -233,13 +239,14 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
     </details>
 
     <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-      <figure v-if="cubicacion.imagenPrincipal" class="foto-informe overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+      <figure v-if="cubicacion.imagenPrincipal" class="foto-informe overflow-hidden rounded-2xl border border-slate-200 bg-slate-50" :class="sinAndamio ? 'md:col-span-2' : ''">
         <img :src="cubicacion.imagenPrincipal" alt="Foto principal de la inspección" class="mx-auto max-h-[210px] w-full object-contain print:max-h-64">
         <figcaption class="px-3 py-2 text-xs font-medium text-slate-500">
           Foto principal de terreno
         </figcaption>
       </figure>
       <EsquemaAndamioSvg
+        v-if="!sinAndamio"
         :class="cubicacion.imagenPrincipal ? '' : 'md:col-span-2'"
         :vanos-largo="cubicacion.conteo.vanosLargo"
         :longitud-vano-m="cubicacion.conteo.longitudVanoM"
@@ -249,7 +256,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       />
     </div>
 
-    <section v-if="cubicacion.costoClp != null" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
+    <section v-if="!sinAndamio && cubicacion.costoClp != null" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
         Costo estimado
       </h3>
@@ -272,7 +279,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       <p class="mt-3 whitespace-pre-line text-sm leading-6 text-slate-800">
         {{ cubicacion.resumenEstructura }}
       </p>
-      <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-800">
+      <ul v-if="cubicacion.comoFunciona.length" class="mt-3 space-y-2 text-sm leading-6 text-slate-800">
         <li v-for="punto in cubicacion.comoFunciona" :key="punto" class="flex gap-2">
           <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" aria-hidden="true" />
           <span>{{ punto }}</span>
@@ -293,7 +300,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         </h3>
       </div>
       <p v-if="cubicacion.observacionesTerreno.length === 0" class="mt-3 text-sm leading-6 text-slate-600">
-        Sin observaciones de apoyo o interferencias.
+        {{ sinAndamio ? 'Sin notas visuales adicionales.' : 'Sin observaciones de apoyo o interferencias.' }}
       </p>
       <ul v-else class="mt-3 space-y-2 text-sm leading-6 text-slate-800">
         <li v-for="observacion in cubicacion.observacionesTerreno" :key="observacion" class="flex gap-2">
@@ -303,7 +310,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </ul>
     </section>
 
-    <section>
+    <section v-if="!sinAndamio">
       <div class="flex items-end justify-between gap-3">
         <div class="min-w-0">
           <h3 class="text-base font-bold text-slate-900">
@@ -366,7 +373,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </ul>
     </section>
 
-    <details class="rounded-2xl border border-slate-200">
+    <details v-if="!sinAndamio" class="rounded-2xl border border-slate-200">
       <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
         Supuestos técnicos
       </summary>

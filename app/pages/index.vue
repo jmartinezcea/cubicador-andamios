@@ -279,7 +279,7 @@ function formato(valor: number) {
                   >
                     <span class="block font-semibold text-slate-900">{{ entrada.identificador }}</span>
                     <span class="mt-0.5 block text-xs text-slate-500">
-                      {{ entrada.sistema }} · {{ entrada.certezaPorcentaje }}% · {{ formato(entrada.volumenNetoM3) }} m³
+                      {{ entrada.esAndamio === false ? `${entrada.sistema} · Sin andamio` : `${entrada.sistema} · ${entrada.certezaPorcentaje}% · ${formato(entrada.volumenNetoM3)} m³` }}
                     </span>
                   </button>
                   <button

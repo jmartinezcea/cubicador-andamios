@@ -153,6 +153,7 @@ if (solicitudOk.ok) {
     igual('volumen calculado', normalizada.valor.volumenNetoM3, 26.8)
     igual('superficie calculada', normalizada.valor.superficiePlataformasM2, 13.4)
     igual('costo reescrito', normalizada.valor.costoClp, Math.round(26.8 * 10 * 800))
+    igual('es andamio', normalizada.valor.esAndamio, true)
     igual('certeza de foto', normalizada.valor.certezaPorcentaje, 75)
     igual('margen de foto', normalizada.valor.margenErrorPorcentaje, 15)
     if (!normalizada.valor.supuestos.some(texto => texto.includes('2,57'))) {
@@ -186,6 +187,33 @@ if (solicitudOk.ok) {
     igual('certeza con base obstruida', obstruida.valor.certezaPorcentaje, 70)
     igual('margen con base obstruida', obstruida.valor.margenErrorPorcentaje, 15)
   }
+
+  const sinAndamio = normalizarRespuestaModelo({
+    esAndamio: false,
+    vanosLargo: 0,
+    nivelesEstructura: 0,
+    resumenEstructura: 'Se observa un escritorio con monitores y computadores; no se identifica una estructura de andamio para cubicar.',
+    comoFunciona: ['Dos monitores sobre el escritorio.'],
+    observacionesTerreno: ['Cables sueltos al costado del escritorio.'],
+    despiece: [],
+  }, solicitudOk.valor)
+  if (!sinAndamio.ok) fallos.push(`foto sin andamio: ${sinAndamio.error}`)
+  else {
+    igual('marca sin andamio', sinAndamio.valor.esAndamio, false)
+    igual('volumen en cero', sinAndamio.valor.volumenNetoM3, 0)
+    igual('superficie en cero', sinAndamio.valor.superficiePlataformasM2, 0)
+    igual('peso en cero', sinAndamio.valor.pesoTotalKg, 0)
+    igual('despiece vacío', sinAndamio.valor.despiece.length, 0)
+    igual('observa la escena', sinAndamio.valor.observacionesTerreno[0], 'Cables sueltos al costado del escritorio.')
+  }
+
+  const vanosEnCero = normalizarRespuestaModelo({
+    vanosLargo: 0,
+    nivelesEstructura: 2,
+    resumenEstructura: 'Fachada vacía, sin estructura de andamio.',
+  }, solicitudOk.valor)
+  if (!vanosEnCero.ok) fallos.push(`vanos en cero: ${vanosEnCero.error}`)
+  else igual('vanos en cero no es andamio', vanosEnCero.valor.esAndamio, false)
 
   const conCota = validarSolicitud(solicitudBase({ largoM: 6 }))
   if (!conCota.ok) fallos.push(`cota manual: ${conCota.error}`)

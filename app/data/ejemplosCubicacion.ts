@@ -24,7 +24,7 @@ function conPeso(cubicacion: Omit<Cubicacion, 'pesoTotalKg'>): Cubicacion {
   return { ...cubicacion, pesoTotalKg: pesoTotalKg(cubicacion.despiece) }
 }
 
-function cerrar(base: Omit<Cubicacion, 'pesoTotalKg' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal'> & { conteo: ConteoVisual }): Cubicacion {
+function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal'> & { conteo: ConteoVisual }): Cubicacion {
   const metricas = metricasDesdeConteo(base.conteo)
   const certezaPorcentaje = certezaDeterminista(false, base.conteo.baseObstruida)
   const margenErrorPorcentaje = margenDesdeCerteza(certezaPorcentaje)
@@ -48,6 +48,7 @@ function cerrar(base: Omit<Cubicacion, 'pesoTotalKg' | 'dimensionesEstimadas' | 
       dias: base.diasArriendo,
       tarifaClp: base.tarifaClp,
     }),
+    esAndamio: true,
     imagenPrincipal: null,
   })
 }
