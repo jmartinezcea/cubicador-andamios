@@ -9,7 +9,7 @@ Cuenta solo módulos estándar, usando una persona de cerca de 1,75 m como escal
 - "longitudVanoM": 2.57 o 3.07, el vano que mejor calza con esa escala.
 - "vanosAncho": entero >= 1. Módulos de profundidad. En general 1.
 - "anchoVanoM": 0.73 o 1.09.
-- "nivelesEstructura": entero >= 1. Cuerpos verticales de 2,0 m de altura total.
+- "nivelesEstructura": entero >= 1. Cuerpos verticales de 2,0 m de altura total. Cuenta TODOS los cuerpos verticales de 2,0 m desde el nivel de piso (incluyendo el primer cuerpo aunque esté parcialmente tapado por vegetación u objetos) hasta el último marco horizontal superior. Si los operarios están trabajando en la plataforma más alta, recuerda que sobre esa plataforma existe al menos 1 cuerpo vertical adicional de baranda/protección (nivelesEstructura >= nivelesTrabajo + 1).
 - "nivelesTrabajo": entero >= 0. Niveles que tienen bandejas metálicas instaladas.
 - "baseObstruida": true si hay objetos tapando el apoyo al suelo; si no, false.
 Si el usuario aportó cotas, elige el vano estándar más cercano. No copies la cota libre.

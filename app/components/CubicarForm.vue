@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
 import { motivoRechazoArchivo } from '#shared/utils/archivosCubicacion'
-import { comprimirImagen } from '../utils/prepararImagen'
+import { CALIDAD_JPEG, LADO_MAXIMO_IMAGEN, comprimirImagen } from '../utils/prepararImagen'
 
 const props = defineProps<{
   enviando?: boolean
@@ -55,6 +55,7 @@ const sucio = computed(() => imagenes.value.length > 0
   || modelo.value !== MODELO_POR_DEFECTO)
 
 const mostrarLimpiar = computed(() => sucio.value || Boolean(props.hayInspeccion))
+const barraFlotante = computed(() => imagenes.value.length > 0 && !props.hayInspeccion)
 
 function limpiarErrores() {
   for (const clave of Object.keys(errores)) delete errores[clave]
@@ -99,7 +100,7 @@ async function incorporar(archivos: File[]) {
       continue
     }
     try {
-      const preparada = await comprimirImagen(archivo)
+      const preparada = await comprimirImagen(archivo, LADO_MAXIMO_IMAGEN, CALIDAD_JPEG)
       siguientes.push({ id: crypto.randomUUID(), nombre: archivo.name, dataUrl: preparada.dataUrl })
     }
     catch {
@@ -354,12 +355,12 @@ function enviar() {
       </div>
     </details>
 
-    <div v-if="imagenes.length" class="h-24 sm:hidden" aria-hidden="true" />
+    <div v-if="barraFlotante" class="h-24 sm:hidden" aria-hidden="true" />
     <div class="flex flex-col gap-2 sm:flex-row">
       <button
         type="submit"
         class="relative inline-flex min-h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-xl bg-blue-600 px-4 py-4 text-base font-bold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-80"
-        :class="imagenes.length ? 'max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:z-20' : ''"
+        :class="barraFlotante ? 'max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:z-20' : ''"
         :disabled="enviando"
         :aria-busy="enviando"
       >
