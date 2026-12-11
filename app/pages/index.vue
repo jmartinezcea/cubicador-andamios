@@ -4,7 +4,21 @@ import type { Cubicacion, SolicitudCubicacion } from '#shared/types/cubicacion'
 useHead({ title: 'Cubicador Online' })
 
 const { autenticado, salir } = useAcceso()
-const { entradas, activa, listo, cargar, seleccionar, anteponer, actualizar, eliminar, vaciarDispositivo, cerrar } = useHistorialCubicacion()
+const {
+  entradas,
+  activa,
+  listo,
+  avisoCapacidad,
+  fotoCompleta,
+  cargar,
+  seleccionar,
+  anteponer,
+  actualizar,
+  eliminar,
+  vaciarDispositivo,
+  olvidarFotos,
+  cerrar,
+} = useHistorialCubicacion()
 const errorCalculo = ref('')
 const enviando = ref(false)
 const historialAbierto = ref(false)
@@ -13,6 +27,13 @@ const formulario = ref<{ reiniciar: () => void } | null>(null)
 let temporizadorBorrado = 0
 
 const guardados = computed(() => entradas.value)
+const visible = computed(() => {
+  if (!activa.value) return null
+  if (fotoCompleta.value?.id === activa.value.id) {
+    return { ...activa.value, imagenPrincipal: fotoCompleta.value.dataUrl }
+  }
+  return activa.value
+})
 
 function cancelarConfirmacion() {
   confirmarBorrado.value = false
@@ -59,7 +80,7 @@ async function alEnviar(solicitud: SolicitudCubicacion) {
   errorCalculo.value = ''
   enviando.value = true
   try {
-    anteponer(await $fetch<Cubicacion>('/api/cubicar', { method: 'POST', body: solicitud }))
+    await anteponer(await $fetch<Cubicacion>('/api/cubicar', { method: 'POST', body: solicitud }))
     await nextTick()
     desplazar('resultado')
   }
@@ -95,6 +116,8 @@ async function abrirCaso(cubicacion: Cubicacion) {
 
 async function cerrarSesion() {
   historialAbierto.value = false
+  formulario.value?.reiniciar()
+  olvidarFotos()
   await salir()
 }
 
@@ -183,18 +206,21 @@ function formato(valor: number) {
           @enviar="alEnviar"
           @limpiar="limpiarInspeccion"
         />
+        <p v-if="avisoCapacidad" role="alert" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
+          {{ avisoCapacidad }}
+        </p>
         <p v-if="errorCalculo" role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           {{ errorCalculo }}
         </p>
       </section>
 
       <section
-        v-if="activa"
+        v-if="visible"
         id="resultado"
         aria-label="Resultado de cubicación"
         class="relative mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg shadow-slate-200/40 sm:p-6"
       >
-        <ResultadoCubicacion :cubicacion="activa" @actualizar="alActualizar" @limpiar="limpiarInspeccion" />
+        <ResultadoCubicacion :cubicacion="visible" @actualizar="alActualizar" @limpiar="limpiarInspeccion" />
       </section>
     </main>
 
@@ -285,8 +311,11 @@ function formato(valor: number) {
   .acciones {
     display: none !important;
   }
-  .foto-informe {
+  .foto-informe,
+  .esquema-referencial {
     break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 </style>

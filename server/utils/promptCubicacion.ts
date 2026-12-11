@@ -30,7 +30,7 @@ Forma del JSON:
   "longitudVanoM": 3.07,
   "vanosAncho": 1,
   "anchoVanoM": 1.09,
-  "nivelesEstructura": 2,
+  "nivelesEstructura": 3,
   "nivelesTrabajo": 2,
   "baseObstruida": false,
   "resumenEstructura": "línea 1\\nlínea 2",

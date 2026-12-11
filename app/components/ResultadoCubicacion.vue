@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { Cubicacion, LineaDespiece } from '#shared/types/cubicacion'
+import type { ConteoVisual, Cubicacion, LineaDespiece } from '#shared/types/cubicacion'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
+import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
 import { descargarCsv } from '../utils/exportarCsv'
 import { SUPUESTO_SIN_TARIFA } from '#shared/utils/validarCubicacion'
 
@@ -68,6 +69,35 @@ function aplicarCantidad(linea: LineaDespiece, cantidad: number) {
   })
 }
 
+const MAX_VANOS_LARGO = 12
+const MAX_VANOS_ANCHO = 8
+const MAX_NIVELES = 8
+
+const conteoCampos = computed(() => [
+  { clave: 'vanosLargo' as const, etiqueta: 'Vanos de largo', minimo: 1, maximo: MAX_VANOS_LARGO },
+  { clave: 'vanosAncho' as const, etiqueta: 'Vanos de ancho', minimo: 1, maximo: MAX_VANOS_ANCHO },
+  { clave: 'nivelesEstructura' as const, etiqueta: 'Niveles de estructura', minimo: 1, maximo: MAX_NIVELES },
+  { clave: 'nivelesTrabajo' as const, etiqueta: 'Niveles con bandeja', minimo: 0, maximo: Math.max(0, props.cubicacion.conteo.nivelesEstructura - 1) },
+])
+
+function ajustarConteo(clave: 'vanosLargo' | 'vanosAncho' | 'nivelesEstructura' | 'nivelesTrabajo', delta: number) {
+  const conteo: ConteoVisual = { ...props.cubicacion.conteo }
+  if (clave === 'vanosLargo') conteo.vanosLargo = acotar(conteo.vanosLargo + delta, 1, MAX_VANOS_LARGO)
+  if (clave === 'vanosAncho') conteo.vanosAncho = acotar(conteo.vanosAncho + delta, 1, MAX_VANOS_ANCHO)
+  if (clave === 'nivelesEstructura') {
+    conteo.nivelesEstructura = acotar(conteo.nivelesEstructura + delta, 1, MAX_NIVELES)
+    if (conteo.nivelesTrabajo > conteo.nivelesEstructura - 1) conteo.nivelesTrabajo = Math.max(0, conteo.nivelesEstructura - 1)
+  }
+  if (clave === 'nivelesTrabajo') {
+    conteo.nivelesTrabajo = acotar(conteo.nivelesTrabajo + delta, 0, Math.max(0, conteo.nivelesEstructura - 1))
+  }
+  emit('actualizar', cubicacionConConteo(props.cubicacion, conteo))
+}
+
+function acotar(valor: number, minimo: number, maximo: number) {
+  return Math.min(maximo, Math.max(minimo, valor))
+}
+
 function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
   const texto = entrada.value.trim()
   const cantidad = Number(texto)
@@ -112,6 +142,49 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         </button>
       </div>
     </header>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 print:hidden" aria-label="Corregir conteo">
+      <h3 class="text-base font-bold text-slate-900">
+        Conteo de terreno
+      </h3>
+      <p class="mt-1 text-sm leading-5 text-slate-500">
+        Ajusta vanos y niveles. El largo, el alto, el volumen, la superficie, el despiece y el esquema se recalculan al instante.
+      </p>
+      <ul class="mt-3 space-y-2">
+        <li v-for="campo in conteoCampos" :key="campo.clave" class="flex items-center justify-between gap-3">
+          <span class="text-sm font-semibold text-slate-800">{{ campo.etiqueta }}</span>
+          <span class="flex items-center gap-1">
+            <button
+              type="button"
+              class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800 disabled:opacity-40"
+              :aria-label="`Quitar un ${campo.etiqueta}`"
+              :disabled="cubicacion.conteo[campo.clave] <= campo.minimo"
+              @click="ajustarConteo(campo.clave, -1)"
+            >
+              −
+            </button>
+            <span class="w-8 text-center text-base font-bold tabular-nums text-slate-900">{{ cubicacion.conteo[campo.clave] }}</span>
+            <button
+              type="button"
+              class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800 disabled:opacity-40"
+              :aria-label="`Agregar un ${campo.etiqueta}`"
+              :disabled="cubicacion.conteo[campo.clave] >= campo.maximo"
+              @click="ajustarConteo(campo.clave, 1)"
+            >
+              +
+            </button>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <EsquemaAndamioSvg
+      :vanos-largo="cubicacion.conteo.vanosLargo"
+      :longitud-vano-m="cubicacion.conteo.longitudVanoM"
+      :niveles-estructura="cubicacion.conteo.nivelesEstructura"
+      :niveles-trabajo="cubicacion.conteo.nivelesTrabajo"
+      :ancho-vano-m="cubicacion.conteo.anchoVanoM"
+    />
 
     <figure v-if="cubicacion.imagenPrincipal" class="foto-informe overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
       <img :src="cubicacion.imagenPrincipal" alt="Foto principal de la inspección" class="max-h-80 w-full object-cover print:max-h-64 print:object-contain">

@@ -15,8 +15,12 @@ async function enviar() {
   try {
     await ingresar(clave.value)
   }
-  catch {
-    error.value = 'La clave no es válida.'
+  catch (fallo) {
+    const detalle = fallo as { statusCode?: number, data?: { error?: unknown } }
+    const mensaje = detalle.data?.error
+    error.value = detalle.statusCode === 503 && typeof mensaje === 'string' && mensaje.trim()
+      ? mensaje
+      : 'La clave no es válida.'
   }
   finally {
     enviando.value = false

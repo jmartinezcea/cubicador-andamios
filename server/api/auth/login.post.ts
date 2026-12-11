@@ -1,7 +1,11 @@
-import { CLAVE_ACCESO_POR_DEFECTO, claveAcceso, clavesCoinciden, crearTokenSesion, NOMBRE_COOKIE_SESION, opcionesCookie } from '../../utils/sesionAcceso'
+import { claveAcceso, clavesCoinciden, crearTokenSesion, NOMBRE_COOKIE_SESION, opcionesCookie } from '../../utils/sesionAcceso'
 
 export default defineEventHandler(async (event) => {
-  const esperada = claveAcceso() || CLAVE_ACCESO_POR_DEFECTO
+  const esperada = claveAcceso()
+  if (!esperada) {
+    setResponseStatus(event, 503, 'El acceso no está configurado.')
+    return { error: 'El acceso no está configurado.' }
+  }
 
   let clave = ''
   try {
