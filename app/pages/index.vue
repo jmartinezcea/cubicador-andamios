@@ -109,10 +109,11 @@ function formato(valor: number) {
 
 <template>
   <AccesoRestringido v-if="autenticado === false" />
-  <div v-else-if="autenticado" class="min-h-screen bg-slate-100 text-slate-900 antialiased">
-    <header class="no-imprimir sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 text-white backdrop-blur print:hidden">
-      <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-        <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-slate-950" aria-hidden="true">
+  <div v-else-if="autenticado" class="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900 antialiased">
+    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.2),transparent_42%),radial-gradient(ellipse_at_top_right,rgba(14,165,233,0.16),transparent_36%)]" aria-hidden="true" />
+    <header class="no-imprimir sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 text-slate-900 backdrop-blur-xl print:hidden">
+      <div class="relative mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+        <div class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/25" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" d="M5 21V4M10 21V4M15 21V4M19 21V4M5 8h14M5 13h14M5 18h14" />
           </svg>
@@ -121,25 +122,25 @@ function formato(valor: number) {
           <h1 class="text-lg font-bold leading-tight tracking-tight">
             Cubicador Pro
           </h1>
-          <p class="text-xs leading-4 text-slate-300">
+          <p class="text-xs leading-4 text-slate-500">
             Inspección Estructural · Chile
           </p>
         </div>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-sm font-medium text-white hover:bg-white/10"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-2xl border border-slate-200/70 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-emerald-300"
           aria-haspopup="dialog"
           :aria-expanded="historialAbierto"
           @click="historialAbierto = true"
         >
           Historial
-          <span v-if="listo" class="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-xs font-bold tabular-nums text-slate-950">
+          <span v-if="listo" class="grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-1 text-xs font-bold tabular-nums text-white">
             {{ entradas.length }}
           </span>
         </button>
         <button
           type="button"
-          class="shrink-0 rounded-lg border border-white/15 px-2.5 py-2 text-sm font-medium text-white hover:bg-white/10"
+          class="shrink-0 rounded-2xl border border-slate-200/70 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-cyan-300"
           @click="cerrarSesion"
         >
           Salir
@@ -148,7 +149,7 @@ function formato(valor: number) {
     </header>
 
     <main class="mx-auto max-w-3xl px-4 py-5">
-      <section aria-label="Captura de inspección" class="no-imprimir rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 print:hidden">
+      <section aria-label="Captura de inspección" class="no-imprimir rounded-3xl border border-slate-200/70 bg-white p-4 shadow-xl shadow-slate-200/40 sm:p-6 print:hidden">
         <CubicarForm
           ref="formulario"
           :enviando="enviando"
@@ -165,7 +166,7 @@ function formato(valor: number) {
         v-if="activa"
         id="resultado"
         aria-label="Resultado de cubicación"
-        class="mt-5 scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+        class="relative mt-5 scroll-mt-24 rounded-3xl border border-slate-200/70 bg-white p-4 shadow-xl shadow-slate-200/40 sm:p-6"
       >
         <ResultadoCubicacion :cubicacion="activa" @actualizar="alActualizar" @limpiar="limpiarInspeccion" />
       </section>
@@ -208,7 +209,7 @@ function formato(valor: number) {
                   <button
                     type="button"
                     class="w-full rounded-2xl border px-3 py-3 text-left"
-                    :class="activa?.id === ejemplo.id ? 'border-amber-400 bg-amber-50' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'"
+                    :class="activa?.id === ejemplo.id ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200/70 hover:border-cyan-300 hover:bg-cyan-50/40'"
                     @click="abrirCaso(casoEjemplo(ejemplo))"
                   >
                     <span class="block font-semibold text-slate-900">{{ casoEjemplo(ejemplo).identificador }}</span>
@@ -228,7 +229,7 @@ function formato(valor: number) {
                   <button
                     type="button"
                     class="w-full rounded-2xl border px-3 py-3 text-left"
-                    :class="activa?.id === entrada.id ? 'border-amber-400 bg-amber-50' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'"
+                    :class="activa?.id === entrada.id ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200/70 hover:border-cyan-300 hover:bg-cyan-50/40'"
                     @click="abrirCaso(entrada)"
                   >
                     <span class="block font-semibold text-slate-900">{{ entrada.identificador }}</span>
@@ -247,7 +248,7 @@ function formato(valor: number) {
       </div>
     </Teleport>
   </div>
-  <div v-else class="min-h-screen bg-slate-950" />
+  <div v-else class="min-h-screen bg-slate-50" />
 </template>
 
 <style>

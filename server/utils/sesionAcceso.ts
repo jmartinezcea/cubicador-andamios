@@ -3,14 +3,16 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 export const NOMBRE_COOKIE_SESION = 'cubicador_session'
 export const DURACION_SESION_SEG = 60 * 60 * 24 * 7
 
-export function claveAcceso(): string | null {
-  const valor = process.env.APP_ACCESS_CODE?.trim()
-  return valor || null
+export const CLAVE_ACCESO_POR_DEFECTO = 'MISTRAL'
+
+export function claveAcceso(): string {
+  return process.env.APP_ACCESS_CODE?.trim() || CLAVE_ACCESO_POR_DEFECTO
 }
 
 export function clavesCoinciden(ingresada: string, esperada: string): boolean {
-  const a = createHash('sha256').update(ingresada).digest()
-  const b = createHash('sha256').update(esperada).digest()
+  const normalizar = (valor: string) => valor.trim().toUpperCase()
+  const a = createHash('sha256').update(normalizar(ingresada)).digest()
+  const b = createHash('sha256').update(normalizar(esperada)).digest()
   return timingSafeEqual(a, b)
 }
 

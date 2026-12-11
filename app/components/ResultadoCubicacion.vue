@@ -12,7 +12,7 @@ const emit = defineEmits<{
 const tono = computed(() => {
   const certeza = props.cubicacion.certezaPorcentaje
   if (certeza >= 80) return { etiqueta: 'Alta', barra: 'bg-emerald-500', badge: 'bg-emerald-400 text-slate-950' }
-  if (certeza >= 65) return { etiqueta: 'Media', barra: 'bg-amber-400', badge: 'bg-amber-400 text-slate-950' }
+  if (certeza >= 65) return { etiqueta: 'Media', barra: 'bg-sky-500', badge: 'bg-sky-500 text-white' }
   return { etiqueta: 'Baja', barra: 'bg-red-500', badge: 'bg-red-400 text-slate-950' }
 })
 
@@ -25,7 +25,7 @@ const fecha = computed(() => {
 })
 
 const indicadores = computed(() => [
-  { etiqueta: 'Volumen (m³)', valor: formato(props.cubicacion.volumenNetoM3), acento: 'bg-amber-500', icono: 'caja' },
+  { etiqueta: 'Volumen (m³)', valor: formato(props.cubicacion.volumenNetoM3), acento: 'bg-emerald-500', icono: 'caja' },
   { etiqueta: 'Superficie (m²)', valor: formato(props.cubicacion.superficiePlataformasM2), acento: 'bg-sky-500', icono: 'plano' },
   {
     etiqueta: 'Niveles / Alto',
@@ -33,7 +33,7 @@ const indicadores = computed(() => [
     acento: 'bg-emerald-500',
     icono: 'niveles',
   },
-  { etiqueta: 'Peso Total (kg)', valor: formato(props.cubicacion.pesoTotalKg), acento: 'bg-slate-900', icono: 'peso' },
+  { etiqueta: 'Peso Total (kg)', valor: formato(props.cubicacion.pesoTotalKg), acento: 'bg-cyan-500', icono: 'peso' },
 ])
 
 function formato(valor: number) {
@@ -73,33 +73,33 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
 
 <template>
   <article class="space-y-5">
-    <header class="rounded-2xl bg-slate-900 p-5 text-white print:bg-white print:text-slate-900">
+    <header class="rounded-3xl bg-gradient-to-br from-emerald-500 to-cyan-500 p-5 text-white shadow-xl shadow-emerald-200/50 print:bg-white print:text-slate-900 print:shadow-none">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-amber-400 print:text-amber-700">
+          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-white/80 print:text-emerald-700">
             Ficha de inspección
           </p>
           <h2 class="mt-1 text-2xl font-extrabold tracking-tight">
             {{ cubicacion.identificador }}
           </h2>
           <div class="mt-2 flex flex-wrap items-center gap-2">
-            <span class="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold print:bg-slate-900 print:text-white">
+            <span class="inline-flex rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold print:bg-emerald-600 print:text-white">
               {{ cubicacion.sistema }}
             </span>
-            <time v-if="fecha" class="text-xs text-slate-300 print:text-slate-600" :datetime="cubicacion.creadoEn">
+            <time v-if="fecha" class="text-xs text-white/80 print:text-slate-600" :datetime="cubicacion.creadoEn">
               {{ fecha }}
             </time>
           </div>
         </div>
       </div>
       <div class="acciones mt-4 flex flex-wrap gap-2 print:hidden">
-        <button type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-sm font-bold text-slate-950" @click="emit('limpiar')">
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-2xl bg-white px-3 py-2 text-sm font-bold text-emerald-700" @click="emit('limpiar')">
           Nueva inspección
         </button>
-        <button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold" @click="descargarCsv(cubicacion)">
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-2xl border border-white/40 bg-white/10 px-3 py-2 text-sm font-semibold" @click="descargarCsv(cubicacion)">
           CSV
         </button>
-        <button type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold" @click="imprimir">
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-2xl border border-white/40 bg-white/10 px-3 py-2 text-sm font-semibold" @click="imprimir">
           PDF con foto
         </button>
       </div>
@@ -164,8 +164,8 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </section>
     </div>
 
-    <section v-if="cubicacion.costoClp != null" class="rounded-2xl border border-amber-200 bg-amber-50 p-3.5">
-      <h3 class="text-xs font-semibold uppercase tracking-wide text-amber-800">
+    <section v-if="cubicacion.costoClp != null" class="rounded-3xl border border-emerald-200/80 bg-emerald-50 p-3.5">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-emerald-800">
         Costo estimado
       </h3>
       <p class="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
@@ -175,7 +175,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
 
     <section class="rounded-2xl border border-slate-200 p-4">
       <div class="flex items-center gap-2">
-        <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-white" aria-hidden="true">
+        <span class="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 21V4M10 21V4M15 21V4M4 8h12M4 13h12M4 18h12" />
           </svg>
@@ -189,7 +189,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </p>
       <ul class="mt-3 space-y-2 text-sm leading-6 text-slate-800">
         <li v-for="punto in cubicacion.comoFunciona" :key="punto" class="flex gap-2">
-          <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+          <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
           <span>{{ punto }}</span>
         </li>
       </ul>
@@ -197,7 +197,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
 
     <section class="rounded-2xl border border-slate-200 p-4">
       <div class="flex items-center gap-2">
-        <span class="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-white" aria-hidden="true">
+        <span class="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z" />
             <circle cx="12" cy="10" r="2" />
@@ -212,7 +212,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </p>
       <ul v-else class="mt-3 space-y-2 text-sm leading-6 text-slate-800">
         <li v-for="observacion in cubicacion.observacionesTerreno" :key="observacion" class="flex gap-2">
-          <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+          <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
           <span>{{ observacion }}</span>
         </li>
       </ul>
@@ -252,7 +252,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
             </button>
             <input
               :aria-label="`Cantidad de ${linea.tipo}`"
-              class="w-14 rounded-xl border border-slate-200 bg-slate-50 px-1 py-2 text-center text-base font-bold tabular-nums text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-amber-500"
+              class="w-14 rounded-xl border border-slate-200/70 bg-slate-50 px-1 py-2 text-center text-base font-bold tabular-nums text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-400"
               type="number"
               min="0"
               step="1"
