@@ -13,8 +13,6 @@ const emit = defineEmits<{
   limpiar: []
 }>()
 
-const LIMITE_LECTURA_DIRECTA = 2.5 * 1024 * 1024
-
 interface ImagenLista {
   id: string
   nombre: string
@@ -104,10 +102,7 @@ async function incorporar(archivos: File[]) {
       continue
     }
     try {
-      const heic = archivo.type.toLowerCase() === 'image/heic'
-      const preparada = !heic && archivo.size < LIMITE_LECTURA_DIRECTA
-        ? await leerImagenDirecta(archivo)
-        : await comprimirImagen(archivo, LADO_MAXIMO_IMAGEN, CALIDAD_JPEG)
+      const preparada = await comprimirImagen(archivo, LADO_MAXIMO_IMAGEN, CALIDAD_JPEG)
       siguientes.push({ id: crypto.randomUUID(), nombre: archivo.name, dataUrl: preparada.dataUrl, mimeType: preparada.mimeType })
     }
     catch {
@@ -133,26 +128,6 @@ function alSoltar(evento: DragEvent) {
 
 function quitar(id: string) {
   imagenes.value = imagenes.value.filter(imagen => imagen.id !== id)
-}
-
-function leerImagenDirecta(archivo: File): Promise<{ mimeType: MimeImagen, dataUrl: string }> {
-  return new Promise((resolve, reject) => {
-    const lector = new FileReader()
-    lector.onload = () => {
-      if (typeof lector.result !== 'string') {
-        reject(new Error('No se pudo leer la imagen.'))
-        return
-      }
-      const mimeType: MimeImagen = archivo.type === 'image/png'
-        ? 'image/png'
-        : archivo.type === 'image/webp'
-          ? 'image/webp'
-          : 'image/jpeg'
-      resolve({ mimeType, dataUrl: lector.result })
-    }
-    lector.onerror = () => reject(lector.error ?? new Error('No se pudo leer la imagen.'))
-    lector.readAsDataURL(archivo)
-  })
 }
 
 function identificadorAutomatico(fecha = new Date()) {

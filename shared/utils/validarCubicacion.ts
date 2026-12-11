@@ -35,7 +35,7 @@ import { aplicarDespieceEstandarChile } from './despieceChile.ts'
 
 export type Resultado<T> = { ok: true, valor: T } | { ok: false, error: string }
 
-const DATA_URL = /^data:(image\/(?:jpeg|jpg|png|webp));base64,[a-zA-Z0-9+/=\r\n]+$/
+const DATA_URL = /^data:(image\/(?:jpeg|jpg|png|webp|heic));base64,[a-zA-Z0-9+/=\r\n]+$/i
 export const IDENTIFICADOR_POR_DEFECTO = 'Inspección de terreno'
 export const SUPUESTO_SIN_TARIFA = 'No se pudo cotizar el arriendo porque faltan tarifa o días.'
 export const SUPUESTO_MODULACION = 'Modulación estándar Chile: vanos de 3,07 m, 2,57 m, 2,07 m, 1,57 m o 1,09 m; anchos de 0,73 m o 1,09 m; altura entre niveles de 2,00 m.'
@@ -267,7 +267,8 @@ function validarImagen(entrada: unknown): Resultado<ImagenSolicitud> {
   }
   const coincidencia = DATA_URL.exec(entrada.dataUrl.trim())
   if (!coincidencia) return fallo('Solo se aceptan imágenes JPEG, PNG o WebP en data URL.')
-  const mimeType = (coincidencia[1] === 'image/jpg' ? 'image/jpeg' : coincidencia[1]) as MimeImagen
+  const capturado = coincidencia[1].toLowerCase()
+  const mimeType = (capturado === 'image/jpg' ? 'image/jpeg' : capturado) as MimeImagen
   if (!MIME_ADMITIDOS.includes(mimeType)) return fallo('Solo se aceptan imágenes JPEG, PNG o WebP.')
   if (entrada.dataUrl.startsWith('http://') || entrada.dataUrl.startsWith('https://')) {
     return fallo('No se aceptan direcciones remotas de imagen.')

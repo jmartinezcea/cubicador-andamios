@@ -68,9 +68,10 @@ function mensajeError(error: unknown): string {
     autenticado.value = false
     return 'La sesión expiró. Vuelve a ingresar.'
   }
-  if (error && typeof error === 'object' && 'data' in error) {
-    const data = (error as { data?: { error?: string } }).data
-    if (typeof data?.error === 'string' && data.error.trim()) return data.error
+  if (error && typeof error === 'object') {
+    const detalle = error as { data?: { message?: unknown, error?: unknown }, statusMessage?: unknown }
+    const mensaje = detalle.data?.message || detalle.statusMessage || detalle.data?.error
+    if (typeof mensaje === 'string' && mensaje.trim()) return mensaje
   }
   return 'No se pudo completar el cálculo.'
 }

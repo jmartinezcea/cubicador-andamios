@@ -1,6 +1,6 @@
 import type { ImagenSolicitud } from '#shared/types/cubicacion'
 
-export const LADO_MAXIMO_IMAGEN = 1200
+export const LADO_MAXIMO_IMAGEN = 1400
 export const CALIDAD_JPEG = 0.85
 
 export async function comprimirImagen(

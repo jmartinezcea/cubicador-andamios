@@ -5,12 +5,10 @@ import { pesoTotalKg } from '#shared/utils/metricasCubicacion'
 import { normalizarRespuestaModelo, validarSolicitud } from '#shared/utils/validarCubicacion'
 import { PROMPT_CUBICACION, textoSolicitud } from '../utils/promptCubicacion'
 
-const MENSAJE_PROVEEDOR = 'No se pudo completar el cálculo.'
-
 export default defineEventHandler(async (event) => {
   const largo = Number(getRequestHeader(event, 'content-length') || 0)
   if (largo > MAX_CUERPO_BYTES) {
-    return errorJson(event, 413, 'La solicitud supera 20 MB.')
+    return errorJson(event, 413, 'La solicitud supera 50 MB.')
   }
 
   let cuerpo: Record<string, unknown>
@@ -26,7 +24,7 @@ export default defineEventHandler(async (event) => {
   }
 
   if (JSON.stringify(cuerpo).length > MAX_CUERPO_BYTES) {
-    return errorJson(event, 413, 'La solicitud supera 20 MB.')
+    return errorJson(event, 413, 'La solicitud supera 50 MB.')
   }
 
   const errorImagenes = validarImagenesEntrada(cuerpo.imagenes ?? cuerpo.images)
@@ -77,7 +75,7 @@ export default defineEventHandler(async (event) => {
     })
 
     const texto = completado.choices[0]?.message?.content
-    if (!texto) return errorJson(event, 502, MENSAJE_PROVEEDOR)
+    if (!texto) return errorJson(event, 502, 'Error de conexión con IA: la respuesta llegó vacía.')
 
     let crudo: unknown
     try {
@@ -98,12 +96,13 @@ export default defineEventHandler(async (event) => {
     }
   }
   catch (error) {
-    console.error('Fallo de cubicación', error instanceof Error ? error.name : 'Error')
-    return errorJson(event, 502, mensajeSinClave(error, clave))
+    const motivo = mensajeProveedor(error, clave)
+    console.error('Fallo de cubicación', motivo)
+    return errorJson(event, 502, motivo)
   }
 })
 
-const PREFIJO_IMAGEN = /^data:image\/(?:jpeg|jpg|png|webp);base64,/i
+const PREFIJO_IMAGEN = /^data:image\/(?:jpeg|jpg|png|webp|heic);base64,/i
 
 function validarImagenesEntrada(imagenes: unknown): string | null {
   if (!Array.isArray(imagenes) || imagenes.length < 1 || imagenes.length > MAX_IMAGENES) {
@@ -120,19 +119,20 @@ function validarImagenesEntrada(imagenes: unknown): string | null {
     }
     const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
     if (base64.length > MAX_BASE64_IMAGEN) {
-      return 'Cada imagen debe pesar como máximo 4 MB.'
+      return 'Imagen demasiado pesada. Cada foto debe pesar como máximo 12 MB.'
     }
   }
   return null
 }
 
-function mensajeSinClave(error: unknown, clave: string): string {
-  const texto = error instanceof Error ? error.message : ''
-  if (texto.includes(clave) || /api[_ ]?key/i.test(texto)) return MENSAJE_PROVEEDOR
-  return MENSAJE_PROVEEDOR
+function mensajeProveedor(error: unknown, clave: string): string {
+  const bruto = error instanceof Error ? error.message : ''
+  const texto = bruto.replaceAll(clave, '').replace(/sk-or-[a-z0-9_-]+/gi, '').trim()
+  if (!texto || /api[_ ]?key/i.test(bruto)) return 'Error de conexión con IA.'
+  return `Error de conexión con IA: ${texto}`.slice(0, 280)
 }
 
-function errorJson(event: Parameters<typeof setResponseStatus>[0], status: number, error: string) {
-  setResponseStatus(event, status)
-  return { error }
+function errorJson(event: Parameters<typeof setResponseStatus>[0], status: number, message: string) {
+  setResponseStatus(event, status, message)
+  return { message, error: message }
 }

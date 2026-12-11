@@ -34,13 +34,13 @@ export const NIVELES_CONFIANZA = ['Alto', 'Medio', 'Bajo'] as const
 export const MODOS_TARIFA = ['por m³/día', 'por día'] as const
 
 export const MODELOS = [
-  'google/gemini-2.5-flash',
+  'google/gemini-3.5-flash',
   'deepseek/deepseek-v4.1-flash',
   'qwen/qwen4-35b-a3b',
   'minimax/minimax-m3.1-flash',
 ] as const
 
-export const MODELO_POR_DEFECTO: ModeloCubicacion = 'google/gemini-2.5-flash'
+export const MODELO_POR_DEFECTO: ModeloCubicacion = 'google/gemini-3.5-flash'
 
 export const ORIGENES_DIMENSION = ['estimadas', 'validadas', 'corregidas'] as const
 
@@ -48,10 +48,10 @@ export const MAX_IDENTIFICADOR = 120
 export const MAX_NOTAS = 2000
 export const MAX_IMAGENES = 4
 export const MAX_IMAGEN_BYTES = 15 * 1024 * 1024
-export const MAX_BASE64_IMAGEN = 4 * 1024 * 1024
-export const MAX_CUERPO_BYTES = 20 * 1024 * 1024
+export const MAX_BASE64_IMAGEN = 12 * 1024 * 1024
+export const MAX_CUERPO_BYTES = 50 * 1024 * 1024
 
-export const MIME_ADMITIDOS = ['image/jpeg', 'image/png', 'image/webp'] as const
+export const MIME_ADMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'] as const
 
 export type SistemaAndamio = (typeof SISTEMAS)[number]
 export type TipoPieza = (typeof TIPOS_PIEZA)[number]
