@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { ConteoVisual, Cubicacion, LineaDespiece } from '#shared/types/cubicacion'
-import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
+import { ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type LineaDespiece, type LongitudVanoM } from '#shared/types/cubicacion'
+import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
 import { descargarCsv } from '../utils/exportarCsv'
@@ -21,6 +21,12 @@ const tono = computed(() => {
 
 const rango = computed(() => rangoVolumenM3(props.cubicacion.volumenNetoM3, props.cubicacion.margenErrorPorcentaje))
 const manoObra = computed(() => horasHombreReferenciales(props.cubicacion.volumenNetoM3, props.cubicacion.conteo.nivelesEstructura))
+const fierro = computed(() => volumenesFierro(
+  props.cubicacion.despiece,
+  props.cubicacion.pesoTotalKg,
+  props.cubicacion.conteo.longitudVanoM,
+  props.cubicacion.conteo.anchoVanoM,
+))
 
 const sinAndamio = computed(() => props.cubicacion.esAndamio === false || props.cubicacion.despiece.length === 0)
 
@@ -51,6 +57,10 @@ const indicadores = computed(() => [
 
 function formato(valor: number) {
   return new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 }).format(valor)
+}
+
+function formato2(valor: number) {
+  return new Intl.NumberFormat('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valor)
 }
 
 function formatoHh(valor: number) {
@@ -87,6 +97,22 @@ const conteoCampos = computed(() => [
   { clave: 'nivelesEstructura' as const, etiqueta: 'Niveles de estructura', minimo: 1, maximo: MAX_NIVELES },
   { clave: 'nivelesTrabajo' as const, etiqueta: 'Niveles con bandeja', minimo: 0, maximo: Math.max(0, props.cubicacion.conteo.nivelesEstructura - 1) },
 ])
+
+function fijarModulo(parcial: Partial<Pick<ConteoVisual, 'anchoVanoM' | 'longitudVanoM'>>) {
+  emit('actualizar', cubicacionConConteo(props.cubicacion, { ...props.cubicacion.conteo, ...parcial }))
+}
+
+function alCambiarAncho(evento: Event) {
+  const valor = Number((evento.target as HTMLSelectElement).value)
+  const ancho = ANCHOS_VANO_M.find(item => Math.abs(item - valor) < 0.001)
+  if (ancho != null) fijarModulo({ anchoVanoM: ancho as AnchoVanoM })
+}
+
+function alCambiarLargo(evento: Event) {
+  const valor = Number((evento.target as HTMLSelectElement).value)
+  const largo = LONGITUDES_VANO_M.find(item => Math.abs(item - valor) < 0.001)
+  if (largo != null) fijarModulo({ longitudVanoM: largo as LongitudVanoM })
+}
 
 function ajustarConteo(clave: 'vanosLargo' | 'vanosAncho' | 'nivelesEstructura' | 'nivelesTrabajo', delta: number) {
   const conteo: ConteoVisual = { ...props.cubicacion.conteo }
@@ -221,6 +247,18 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </section>
     </div>
 
+    <section v-if="!sinAndamio" class="rounded-2xl border border-slate-200 bg-white px-4 py-3" aria-label="Volumen de fierro">
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Volumen de fierro (carga / bodega)
+      </h3>
+      <p class="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
+        {{ formato2(fierro.estibadoM3) }} m³ estibados
+      </p>
+      <p class="mt-1 text-xs leading-5 text-slate-500">
+        Acero macizo: {{ formato2(fierro.aceroM3) }} m³ · Peso: {{ formato(cubicacion.pesoTotalKg) }} kg
+      </p>
+    </section>
+
     <p v-if="!sinAndamio" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
       <span class="font-semibold text-slate-900">Mano de obra referencial:</span>
       {{ formatoHh(manoObra.armado) }} HH armado · {{ formatoHh(manoObra.desarme) }} HH desarme
@@ -233,8 +271,26 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </summary>
       <div class="px-4 pb-4">
         <p class="text-sm leading-5 text-slate-500">
-          Ajusta vanos y niveles. El largo, el alto, el volumen, la superficie, el despiece y el esquema se recalculan al instante.
+          Ajusta vanos, niveles o modulación. El volumen armado, el volumen de fierro, el despiece y el esquema se recalculan al instante.
         </p>
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="block text-sm font-semibold text-slate-800" for="correccion-ancho">
+            Ancho de cuerpo
+            <select id="correccion-ancho" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-base font-medium text-slate-900" :value="cubicacion.conteo.anchoVanoM" @change="alCambiarAncho">
+              <option :value="0.73">Pasillo / Fachada (0,73 m)</option>
+              <option :value="1.09">Estándar (1,09 m)</option>
+              <option :value="1.4">Ancho doble (1,40 m)</option>
+            </select>
+          </label>
+          <label class="block text-sm font-semibold text-slate-800" for="correccion-largo">
+            Largo de vano
+            <select id="correccion-largo" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-base font-medium text-slate-900" :value="cubicacion.conteo.longitudVanoM" @change="alCambiarLargo">
+              <option :value="2.07">2,07 m</option>
+              <option :value="2.57">2,57 m</option>
+              <option :value="3.07">3,07 m</option>
+            </select>
+          </label>
+        </div>
         <ul class="mt-3 space-y-2">
           <li v-for="campo in conteoCampos" :key="campo.clave" class="flex items-center justify-between gap-3">
             <span class="text-sm font-semibold text-slate-800">{{ campo.etiqueta }}</span>
@@ -279,6 +335,8 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         :niveles-estructura="cubicacion.conteo.nivelesEstructura"
         :niveles-trabajo="cubicacion.conteo.nivelesTrabajo"
         :ancho-vano-m="cubicacion.conteo.anchoVanoM"
+        :largo-total-m="cubicacion.dimensionesEstimadas.largoM"
+        :alto-total-m="cubicacion.dimensionesEstimadas.altoM"
       />
     </div>
 

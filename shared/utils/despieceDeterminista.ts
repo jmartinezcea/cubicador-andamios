@@ -10,9 +10,15 @@ export interface ConteoDespiece {
   nivelesTrabajo: number
 }
 
+export function bandejasPorAncho(anchoVanoM: number): number {
+  if (anchoVanoM >= 1.3) return 4
+  if (anchoVanoM >= 0.9) return 3
+  return 2
+}
+
 export function generarDespieceDeterminista(conteo: ConteoDespiece): LineaDespiece[] {
   const apoyos = (conteo.vanosLargo + 1) * (conteo.vanosAncho + 1)
-  const bandejasPorVano = conteo.anchoVanoM > 0.8 ? 3 : 2
+  const bandejasPorVano = bandejasPorAncho(conteo.anchoVanoM)
   const piezas: Array<{ tipo: TipoPieza, descripcion: string, cantidad: number, pesoUnitarioKg: number }> = [
     {
       tipo: 'Pies derechos',
@@ -84,6 +90,40 @@ function metros(valor: number): string {
   return String(valor).replace('.', ',')
 }
 
+export const DENSIDAD_ACERO_KG_M3 = 7850
+
+export function volumenEstibadoUnitarioM3(tipo: TipoPieza, longitudVanoM: number, anchoVanoM: number): number {
+  switch (tipo) {
+    case 'Pies derechos': return 0.013
+    case 'Largueros': return redondear3(longitudVanoM * 0.0048)
+    case 'Travesaños': return redondear3(anchoVanoM * 0.0048)
+    case 'Diagonales': return 0.014
+    case 'Bandejas metálicas': return redondear3(longitudVanoM * 0.32 * 0.04)
+    case 'Rodapiés': return 0.006
+    case 'Escalerillas de acceso': return 0.04
+    case 'Husillos con placa base': return 0.004
+    case 'Collarines de arranque': return 0.001
+    case 'Abrazaderas': return 0.001
+    case 'Ménsulas': return 0.008
+  }
+}
+
+export function volumenesFierro(
+  despiece: Array<Pick<LineaDespiece, 'tipo' | 'cantidad'>>,
+  pesoTotalKg: number,
+  longitudVanoM: number,
+  anchoVanoM: number,
+) {
+  const estibado = despiece.reduce(
+    (suma, linea) => suma + linea.cantidad * volumenEstibadoUnitarioM3(linea.tipo, longitudVanoM, anchoVanoM),
+    0,
+  )
+  return {
+    estibadoM3: redondear2(estibado),
+    aceroM3: redondear2(Math.max(0, pesoTotalKg) / DENSIDAD_ACERO_KG_M3),
+  }
+}
+
 export const RENDIMIENTO_ARMADO_HH_M3 = 0.55
 export const FACTOR_ALTURA_HH = 1.15
 export const UMBRAL_NIVELES_ALTURA = 4
@@ -100,4 +140,12 @@ export function horasHombreReferenciales(volumenNetoM3: number, nivelesEstructur
 
 function redondear1(valor: number): number {
   return Math.round(valor * 10) / 10
+}
+
+function redondear2(valor: number): number {
+  return Math.round(valor * 100) / 100
+}
+
+function redondear3(valor: number): number {
+  return Math.round(valor * 1000) / 1000
 }

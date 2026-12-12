@@ -25,7 +25,7 @@ function conPeso(cubicacion: Omit<Cubicacion, 'pesoTotalKg'>): Cubicacion {
   return { ...cubicacion, pesoTotalKg: pesoTotalKg(cubicacion.despiece) }
 }
 
-function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' | 'hhDesarme' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal'> & { conteo: ConteoVisual }): Cubicacion {
+function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' | 'hhDesarme' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal' | 'largoMedidoM' | 'altoMedidoM'> & { conteo: ConteoVisual }): Cubicacion {
   const metricas = metricasDesdeConteo(base.conteo)
   const horas = horasHombreReferenciales(metricas.volumenNetoM3, base.conteo.nivelesEstructura)
   const certezaPorcentaje = certezaDeterminista(false, base.conteo.baseObstruida)
@@ -44,6 +44,8 @@ function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' 
     motivoCerteza: motivoCertezaDeterminista(certezaPorcentaje, margenErrorPorcentaje, false, base.conteo.baseObstruida),
     volumenNetoM3: metricas.volumenNetoM3,
     superficiePlataformasM2: metricas.superficiePlataformasM2,
+    largoMedidoM: null,
+    altoMedidoM: null,
     hhArmado: horas.armado,
     hhDesarme: horas.desarme,
     costoClp: costoArriendoClp({

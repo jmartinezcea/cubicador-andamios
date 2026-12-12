@@ -82,6 +82,9 @@ export interface SolicitudCubicacion {
   notas: string
   modelo: ModeloCubicacion
   imagenes: ImagenSolicitud[]
+  anchoCuerpoM: AnchoVanoM | null
+  longitudVanoM: LongitudVanoM | null
+  referenciaVisual: boolean
 }
 
 export interface LineaDespiece {
@@ -93,8 +96,8 @@ export interface LineaDespiece {
   pesoTotalKg: number
 }
 
-export const LONGITUDES_VANO_M = [2.57, 3.07] as const
-export const ANCHOS_VANO_M = [0.73, 1.09] as const
+export const LONGITUDES_VANO_M = [2.07, 2.57, 3.07] as const
+export const ANCHOS_VANO_M = [0.73, 1.09, 1.4] as const
 export const ALTO_NIVEL_M = 2
 
 export type LongitudVanoM = (typeof LONGITUDES_VANO_M)[number]
@@ -138,6 +141,8 @@ export interface Cubicacion {
   volumenNetoM3: number
   superficiePlataformasM2: number
   pesoTotalKg: number
+  largoMedidoM: number | null
+  altoMedidoM: number | null
   hhArmado: number
   hhDesarme: number
   costoClp: number | null

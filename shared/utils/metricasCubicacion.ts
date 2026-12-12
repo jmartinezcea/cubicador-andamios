@@ -31,16 +31,38 @@ export function hayMedidasManuales(solicitud: Pick<SolicitudCubicacion, 'largoM'
 }
 
 export function metricasDesdeConteo(conteo: ConteoVisual) {
-  const largoM = conteo.vanosLargo * conteo.longitudVanoM
+  return metricasCalibradas(conteo, { largoMedidoM: null, altoMedidoM: null })
+}
+
+export function conteoCalibrado(
+  conteo: ConteoVisual,
+  modulacion: { anchoCuerpoM: ConteoVisual['anchoVanoM'] | null, longitudVanoM: ConteoVisual['longitudVanoM'] | null },
+): ConteoVisual {
+  return {
+    ...conteo,
+    anchoVanoM: modulacion.anchoCuerpoM ?? conteo.anchoVanoM,
+    longitudVanoM: modulacion.longitudVanoM ?? conteo.longitudVanoM,
+  }
+}
+
+export function metricasCalibradas(
+  conteo: ConteoVisual,
+  cotas: { largoMedidoM: number | null, altoMedidoM: number | null },
+) {
+  const largoM = cotas.largoMedidoM ?? conteo.vanosLargo * conteo.longitudVanoM
   const anchoM = conteo.vanosAncho * conteo.anchoVanoM
-  const altoM = conteo.nivelesEstructura * ALTO_NIVEL_M
+  const altoM = cotas.altoMedidoM ?? conteo.nivelesEstructura * ALTO_NIVEL_M
   return {
     largoM: Number(largoM.toFixed(2)),
     anchoM: Number(anchoM.toFixed(2)),
-    altoM,
+    altoM: Number(altoM.toFixed(2)),
     volumenNetoM3: Number((largoM * anchoM * altoM).toFixed(1)),
     superficiePlataformasM2: Number((largoM * anchoM * conteo.nivelesTrabajo).toFixed(1)),
   }
+}
+
+export function certezaPorCotaMedida(tieneLargo: boolean, tieneAlto: boolean): number {
+  return tieneLargo && tieneAlto ? 94 : 92
 }
 
 export function certezaDeterminista(medidasManuales: boolean, baseObstruida: boolean): number {
@@ -59,10 +81,13 @@ export function motivoCertezaDeterminista(
   margenErrorPorcentaje: number,
   medidasManuales: boolean,
   baseObstruida: boolean,
+  cotasMedidas = false,
 ): string {
-  const origen = medidasManuales
-    ? 'cotas manuales de terreno'
-    : 'estimado por modulación estándar desde la foto, sin cota manual'
+  const origen = cotasMedidas
+    ? 'cotas medidas de terreno, aplicadas al volumen'
+    : medidasManuales
+      ? 'cotas manuales de terreno'
+      : 'estimado por modulación estándar desde la foto, sin cota manual'
   const apoyo = baseObstruida ? ' y base obstruida' : ''
   return `Certeza ${certezaPorcentaje}% (±${margenErrorPorcentaje}%): ${origen}${apoyo}.`
 }

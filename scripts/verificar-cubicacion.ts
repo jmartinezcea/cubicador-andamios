@@ -133,7 +133,7 @@ function respuestaBase(parcial: Record<string, unknown> = {}) {
 }
 
 if (solicitudOk.ok) {
-  falla('vano fuera de estándar', normalizarRespuestaModelo(respuestaBase({ longitudVanoM: 2.07 }), solicitudOk.valor))
+  falla('vano fuera de estándar', normalizarRespuestaModelo(respuestaBase({ longitudVanoM: 1.5 }), solicitudOk.valor))
   falla('tipo fuera de catálogo', normalizarRespuestaModelo(respuestaBase({
     despiece: [{ tipo: 'Tornillos', descripcion: 'x', cantidad: 1, pesoUnitarioKg: 1 }],
   }), solicitudOk.valor))
@@ -221,9 +221,24 @@ if (solicitudOk.ok) {
     const manual = normalizarRespuestaModelo(respuestaBase({ baseObstruida: true }), conCota.valor)
     if (!manual.ok) fallos.push(`cota manual: ${manual.error}`)
     else {
-      igual('certeza con cota y base obstruida', manual.valor.certezaPorcentaje, 83)
-      igual('margen con cota', manual.valor.margenErrorPorcentaje, 8)
-      igual('volumen ignora la cota libre', manual.valor.volumenNetoM3, 26.8)
+      igual('certeza con cota medida', manual.valor.certezaPorcentaje, 92)
+      igual('margen con cota medida', manual.valor.margenErrorPorcentaje, 8)
+      igual('volumen usa el largo medido', manual.valor.volumenNetoM3, 26.2)
+      igual('largo medido guardado', manual.valor.largoMedidoM, 6)
+    }
+  }
+
+  const calibrada = validarSolicitud(solicitudBase({ anchoCuerpoM: 0.73, longitudVanoM: 2.57, largoM: 8, altoM: 6 }))
+  if (!calibrada.ok) fallos.push(`calibración: ${calibrada.error}`)
+  else {
+    const aplicada = normalizarRespuestaModelo(respuestaBase(), calibrada.valor)
+    if (!aplicada.ok) fallos.push(`calibración: ${aplicada.error}`)
+    else {
+      igual('ancho fijado', aplicada.valor.conteo.anchoVanoM, 0.73)
+      igual('vano fijado', aplicada.valor.conteo.longitudVanoM, 2.57)
+      igual('certeza con dos cotas', aplicada.valor.certezaPorcentaje, 94)
+      igual('volumen calibrado', aplicada.valor.volumenNetoM3, 35)
+      igual('alto medido', aplicada.valor.dimensionesEstimadas.altoM, 6)
     }
   }
 }
@@ -300,6 +315,20 @@ const angostas = generarDespieceDeterminista({
   nivelesTrabajo: 2,
 })
 igual('bandejas angostas de catálogo', angostas.find(linea => linea.tipo === 'Bandejas metálicas')?.cantidad, 12)
+const anchasDoble = generarDespieceDeterminista({
+  vanosLargo: 2,
+  vanosAncho: 1,
+  longitudVanoM: 2.57,
+  anchoVanoM: 1.4,
+  nivelesEstructura: 2,
+  nivelesTrabajo: 2,
+})
+igual('bandejas de ancho doble', anchasDoble.find(linea => linea.tipo === 'Bandejas metálicas')?.cantidad, 16)
+
+const { volumenesFierro, DENSIDAD_ACERO_KG_M3 } = await import('../shared/utils/despieceDeterminista.ts')
+const fierro = volumenesFierro(catalogo, 546.1, 3.07, 1.09)
+igual('fierro estibado de catálogo', fierro.estibadoM3, 1.09)
+igual('acero macizo de catálogo', fierro.aceroM3, Math.round((546.1 / DENSIDAD_ACERO_KG_M3) * 100) / 100)
 
 const { horasHombreReferenciales } = await import('../shared/utils/despieceDeterminista.ts')
 const horasBajas = horasHombreReferenciales(10, 3)

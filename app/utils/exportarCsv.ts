@@ -1,9 +1,15 @@
 import type { Cubicacion } from '#shared/types/cubicacion'
-import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
+import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 
 export function armarCsv(cubicacion: Cubicacion): string {
   const rango = rangoVolumenM3(cubicacion.volumenNetoM3, cubicacion.margenErrorPorcentaje)
+  const fierro = volumenesFierro(
+    cubicacion.despiece,
+    cubicacion.pesoTotalKg,
+    cubicacion.conteo?.longitudVanoM ?? 0,
+    cubicacion.conteo?.anchoVanoM ?? 0,
+  )
   const filas: string[][] = [
     ['Campo', 'Valor'],
     ['Identificador', cubicacion.identificador],
@@ -26,6 +32,8 @@ export function armarCsv(cubicacion: Cubicacion): string {
     ['Volumen neto m3', numero(cubicacion.volumenNetoM3)],
     ['Superficie plataformas m2', numero(cubicacion.superficiePlataformasM2)],
     ['Peso total kg', numero(cubicacion.pesoTotalKg)],
+    ['Volumen fierro estibado m3', numero(fierro.estibadoM3)],
+    ['Volumen acero m3', numero(fierro.aceroM3)],
     ['HH armado', numero(horasHombreReferenciales(cubicacion.volumenNetoM3, cubicacion.conteo.nivelesEstructura).armado)],
     ['HH desarme', numero(horasHombreReferenciales(cubicacion.volumenNetoM3, cubicacion.conteo.nivelesEstructura).desarme)],
     ['Costo CLP', cubicacion.costoClp == null ? '' : numero(cubicacion.costoClp)],
@@ -55,19 +63,24 @@ export function descargarCsvConsolidado(inspecciones: Cubicacion[]) {
 
 export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
   const filas: string[][] = [
-    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Volumen m3', 'Superficie m2', 'Peso kg', 'HH armado', 'HH desarme'],
+    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Volumen m3', 'Superficie m2', 'Peso kg', 'Volumen fierro estibado m3', 'Volumen acero m3', 'HH armado', 'HH desarme'],
   ]
   let volumen = 0
   let superficie = 0
   let peso = 0
+  let estibado = 0
+  let acero = 0
   let armado = 0
   let desarme = 0
   const piezas = new Map<string, { cantidad: number, peso: number }>()
   for (const item of inspecciones) {
     const horas = horasHombreReferenciales(item.volumenNetoM3, item.conteo.nivelesEstructura)
+    const fierro = volumenesFierro(item.despiece, item.pesoTotalKg, item.conteo.longitudVanoM, item.conteo.anchoVanoM)
     volumen += item.volumenNetoM3
     superficie += item.superficiePlataformasM2
     peso += item.pesoTotalKg
+    estibado += fierro.estibadoM3
+    acero += fierro.aceroM3
     armado += horas.armado
     desarme += horas.desarme
     filas.push([
@@ -79,6 +92,8 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       numero(item.volumenNetoM3),
       numero(item.superficiePlataformasM2),
       numero(item.pesoTotalKg),
+      numero(fierro.estibadoM3),
+      numero(fierro.aceroM3),
       numero(horas.armado),
       numero(horas.desarme),
     ])
@@ -90,7 +105,7 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       })
     }
   }
-  filas.push(['Total', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(armado)), numero(redondear(desarme))])
+  filas.push(['Total', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(estibado)), numero(redondear(acero)), numero(redondear(armado)), numero(redondear(desarme))])
   filas.push([])
   filas.push(['Pieza', 'Cantidad', 'Peso total kg'])
   for (const [tipo, linea] of piezas) {

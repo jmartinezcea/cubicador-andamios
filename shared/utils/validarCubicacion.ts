@@ -23,10 +23,12 @@ import {
 } from '../types/cubicacion.ts'
 import {
   certezaDeterminista,
+  certezaPorCotaMedida,
+  conteoCalibrado,
   costoArriendoClp,
   hayMedidasManuales,
   margenDesdeCerteza,
-  metricasDesdeConteo,
+  metricasCalibradas,
   motivoCertezaDeterminista,
   pesoLineaKg,
   pesoTotalKg,
@@ -39,7 +41,9 @@ export type Resultado<T> = { ok: true, valor: T } | { ok: false, error: string }
 const DATA_URL = /^data:(image\/(?:jpeg|jpg|png|webp|heic));base64,[a-zA-Z0-9+/=\r\n]+$/i
 export const IDENTIFICADOR_POR_DEFECTO = 'Inspección de terreno'
 export const SUPUESTO_SIN_TARIFA = 'No se pudo cotizar el arriendo porque faltan tarifa o días.'
-export const SUPUESTO_MODULACION = 'Modulación estándar Chile: vanos de 3,07 m, 2,57 m, 2,07 m, 1,57 m o 1,09 m; anchos de 0,73 m o 1,09 m; altura entre niveles de 2,00 m.'
+export const SUPUESTO_MODULACION = 'Modulación estándar Chile: vanos de 2,07 m, 2,57 m o 3,07 m; anchos de 0,73 m, 1,09 m o 1,40 m; altura entre niveles de 2,00 m.'
+export const SUPUESTO_COTA_MEDIDA = 'El volumen envolvente usa la cota medida de terreno.'
+export const SUPUESTO_MODULACION_FIJADA = 'La modulación de cuerpo y vano fue fijada en la calibración.'
 
 export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacion> {
   if (!esObjeto(entrada)) return fallo('La solicitud no es válida.')
@@ -78,6 +82,13 @@ export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacio
     return fallo('El modelo no está en la lista permitida.')
   }
 
+  const anchoCuerpoM = medidaOpcional(entrada.anchoCuerpoM, ANCHOS_VANO_M, 'El ancho de cuerpo')
+  if (!anchoCuerpoM.ok) return anchoCuerpoM
+  const longitudVanoM = medidaOpcional(entrada.longitudVanoM, LONGITUDES_VANO_M, 'La longitud de vano')
+  if (!longitudVanoM.ok) return longitudVanoM
+  const referenciaVisual = bandera(entrada.referenciaVisual, 'La referencia visual')
+  if (!referenciaVisual.ok) return referenciaVisual
+
   if (!Array.isArray(entrada.imagenes)) return fallo('Falta la lista de imágenes.')
   if (entrada.imagenes.length < 1) return fallo('Agrega al menos una imagen.')
   if (entrada.imagenes.length > MAX_IMAGENES) return fallo('Solo se admiten 4 imágenes.')
@@ -107,6 +118,9 @@ export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacio
       notas,
       modelo: entrada.modelo,
       imagenes,
+      anchoCuerpoM: anchoCuerpoM.valor,
+      longitudVanoM: longitudVanoM.valor,
+      referenciaVisual: referenciaVisual.valor,
     },
   }
 }
@@ -126,11 +140,15 @@ export function normalizarRespuestaModelo(
   const observacionesTerreno = leerTextos(entrada.observacionesTerreno, 'Las observaciones', 0, 6)
   if (!observacionesTerreno.ok) return observacionesTerreno
 
-  const conteo = leerConteo(entrada)
-  if (!conteo.ok) return conteo
-  const metricas = metricasDesdeConteo(conteo.valor)
+  const conteoLeido = leerConteo(entrada)
+  if (!conteoLeido.ok) return conteoLeido
+  const conteo = conteoCalibrado(conteoLeido.valor, solicitud)
+  const cotasMedidas = solicitud.largoM != null || solicitud.altoM != null
+  const metricas = metricasCalibradas(conteo, { largoMedidoM: solicitud.largoM, altoMedidoM: solicitud.altoM })
   const manuales = hayMedidasManuales(solicitud)
-  const certezaPorcentaje = certezaDeterminista(manuales, conteo.valor.baseObstruida)
+  const certezaPorcentaje = cotasMedidas
+    ? certezaPorCotaMedida(solicitud.largoM != null, solicitud.altoM != null)
+    : certezaDeterminista(manuales, conteo.baseObstruida)
   const margenErrorPorcentaje = margenDesdeCerteza(certezaPorcentaje)
 
   if (!Array.isArray(entrada.despiece) || entrada.despiece.length === 0) {
@@ -157,7 +175,7 @@ export function normalizarRespuestaModelo(
     dias: solicitud.diasArriendo,
     tarifaClp: solicitud.tarifaClp,
   })
-  const horas = horasHombreReferenciales(metricas.volumenNetoM3, conteo.valor.nivelesEstructura)
+  const horas = horasHombreReferenciales(metricas.volumenNetoM3, conteo.nivelesEstructura)
   const cotizacionIncompleta = (solicitud.diasArriendo == null) !== (solicitud.tarifaClp == null)
   if (cotizacionIncompleta && !supuestos.some(texto => texto.toLowerCase().includes('cotizar'))) {
     supuestos.push(SUPUESTO_SIN_TARIFA)
@@ -167,6 +185,10 @@ export function normalizarRespuestaModelo(
     && !supuestos.some(texto => texto.includes('2,57') || texto.includes('2.57'))
   ) {
     supuestos.push(SUPUESTO_MODULACION)
+  }
+  if (cotasMedidas && !supuestos.includes(SUPUESTO_COTA_MEDIDA)) supuestos.push(SUPUESTO_COTA_MEDIDA)
+  if ((solicitud.anchoCuerpoM != null || solicitud.longitudVanoM != null) && !supuestos.includes(SUPUESTO_MODULACION_FIJADA)) {
+    supuestos.push(SUPUESTO_MODULACION_FIJADA)
   }
 
   return {
@@ -182,21 +204,23 @@ export function normalizarRespuestaModelo(
       esAndamio: true,
       resumenEstructura,
       comoFunciona: comoFunciona.valor,
-      conteo: conteo.valor,
+      conteo,
       dimensionesEstimadas: {
         largoM: metricas.largoM,
         anchoM: metricas.anchoM,
         altoM: metricas.altoM,
-        niveles: conteo.valor.nivelesEstructura,
-        cuerposFrente: conteo.valor.vanosLargo,
+        niveles: conteo.nivelesEstructura,
+        cuerposFrente: conteo.vanosLargo,
       },
       observacionesTerreno: observacionesTerreno.valor,
       certezaPorcentaje,
       margenErrorPorcentaje,
-      motivoCerteza: motivoCertezaDeterminista(certezaPorcentaje, margenErrorPorcentaje, manuales, conteo.valor.baseObstruida),
+      motivoCerteza: motivoCertezaDeterminista(certezaPorcentaje, margenErrorPorcentaje, manuales, conteo.baseObstruida, cotasMedidas),
       volumenNetoM3: metricas.volumenNetoM3,
       superficiePlataformasM2: metricas.superficiePlataformasM2,
       pesoTotalKg: pesoTotalKg(despieceChile),
+      largoMedidoM: solicitud.largoM,
+      altoMedidoM: solicitud.altoM,
       hhArmado: horas.armado,
       hhDesarme: horas.desarme,
       costoClp,
@@ -260,6 +284,8 @@ function cubicacionSinAndamio(
       volumenNetoM3: 0,
       superficiePlataformasM2: 0,
       pesoTotalKg: 0,
+      largoMedidoM: solicitud.largoM,
+      altoMedidoM: solicitud.altoM,
       hhArmado: 0,
       hhDesarme: 0,
       costoClp: null,
@@ -377,6 +403,17 @@ function numeroOpcional(valor: unknown, nombre: string): Resultado<number | null
   const numero = typeof valor === 'number' ? valor : Number.NaN
   if (!Number.isFinite(numero) || numero <= 0) return fallo(`${nombre} debe ser mayor que cero.`)
   return { ok: true, valor: numero }
+}
+
+function medidaOpcional<T extends number>(valor: unknown, permitidas: readonly T[], nombre: string): Resultado<T | null> {
+  if (valor == null || valor === '') return { ok: true, valor: null }
+  return medidaPermitida(valor, permitidas, nombre)
+}
+
+function bandera(valor: unknown, nombre: string): Resultado<boolean> {
+  if (valor == null || valor === '') return { ok: true, valor: false }
+  if (typeof valor === 'boolean') return { ok: true, valor }
+  return fallo(`${nombre} no es válida.`)
 }
 
 function medidaPermitida<T extends number>(valor: unknown, permitidas: readonly T[], nombre: string): Resultado<T> {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Cubicacion, SolicitudCubicacion } from '#shared/types/cubicacion'
-import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
+import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { descargarCsvConsolidado } from '../utils/exportarCsv'
 
 useHead({ title: 'Cubicador Online' })
@@ -27,6 +27,7 @@ const errorCalculo = ref('')
 const puedeReintentar = ref(false)
 const enviando = ref(false)
 const historialAbierto = ref(false)
+const guiaAbierta = ref(false)
 const confirmarBorrado = ref(false)
 const seleccionadas = ref<string[]>([])
 const formulario = ref<{ reiniciar: () => void } | null>(null)
@@ -65,7 +66,12 @@ watch(guardados, (lista) => {
 })
 
 function onEscape(evento: KeyboardEvent) {
-  if (evento.key === 'Escape') historialAbierto.value = false
+  if (evento.key !== 'Escape') return
+  if (guiaAbierta.value) {
+    guiaAbierta.value = false
+    return
+  }
+  historialAbierto.value = false
 }
 
 onMounted(() => {
@@ -233,15 +239,17 @@ const consolidado = computed(() => {
   const items = guardados.value.filter(item => seleccionadas.value.includes(item.id) && esCubicable(item))
   return items.reduce((suma, item) => {
     const horas = horasHombreReferenciales(item.volumenNetoM3, item.conteo.nivelesEstructura)
+    const fierro = volumenesFierro(item.despiece, item.pesoTotalKg, item.conteo.longitudVanoM, item.conteo.anchoVanoM)
     return {
       items,
       volumen: suma.volumen + item.volumenNetoM3,
       superficie: suma.superficie + item.superficiePlataformasM2,
       peso: suma.peso + item.pesoTotalKg,
+      estibado: suma.estibado + fierro.estibadoM3,
       armado: suma.armado + horas.armado,
       desarme: suma.desarme + horas.desarme,
     }
-  }, { items: [] as Cubicacion[], volumen: 0, superficie: 0, peso: 0, armado: 0, desarme: 0 })
+  }, { items: [] as Cubicacion[], volumen: 0, superficie: 0, peso: 0, estibado: 0, armado: 0, desarme: 0 })
 })
 
 function exportarConsolidado() {
@@ -254,7 +262,7 @@ function exportarConsolidado() {
   <AccesoRestringido v-if="autenticado === false" />
   <div v-else-if="autenticado" class="min-h-screen bg-white text-slate-900 antialiased">
     <header class="no-imprimir sticky top-0 z-30 border-b border-slate-100 bg-white print:hidden">
-      <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+      <div class="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3 sm:gap-3">
         <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" d="M5 21V4M10 21V4M15 21V4M19 21V4M5 8h14M5 13h14M5 18h14" />
@@ -268,6 +276,21 @@ function exportarConsolidado() {
             Inspección y cubicación · Chile
           </p>
         </div>
+        <button
+          type="button"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          aria-label="Guía de auditoría"
+          aria-haspopup="dialog"
+          :aria-expanded="guiaAbierta"
+          @click="guiaAbierta = true"
+        >
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 5.5A2.5 2.5 0 0 1 8.5 3H19v15H8.5A2.5 2.5 0 0 0 6 20.5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 5.5A2.5 2.5 0 0 0 8.5 8H19" />
+          </svg>
+          <span class="hidden min-[420px]:inline">Guía de auditoría</span>
+          <span class="min-[420px]:hidden">Guía</span>
+        </button>
         <button
           type="button"
           class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
@@ -376,6 +399,10 @@ function exportarConsolidado() {
                   <dd class="font-bold tabular-nums text-slate-900">{{ formato(consolidado.armado) }} / {{ formato(consolidado.desarme) }}</dd>
                 </div>
               </dl>
+              <p class="mt-2 text-sm text-slate-700">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fierro estibado</span>
+                <span class="ml-2 font-bold tabular-nums text-slate-900">{{ new Intl.NumberFormat('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(consolidado.estibado) }} m³</span>
+              </p>
               <p class="mt-1 text-xs text-slate-500">
                 Armado / desarme, en horas-hombre referenciales.
               </p>
@@ -445,6 +472,7 @@ function exportarConsolidado() {
         </aside>
       </div>
     </Teleport>
+    <GuiaAuditoriaModal :abierta="guiaAbierta" @cerrar="guiaAbierta = false" />
   </div>
   <div v-else class="min-h-screen bg-white" />
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type MimeImagen, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
+import { ANCHOS_VANO_M, LONGITUDES_VANO_M, MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type MimeImagen, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
 import { motivoRechazoArchivo } from '#shared/utils/archivosCubicacion'
 import { CALIDAD_JPEG, LADO_MAXIMO_IMAGEN, comprimirImagen } from '../utils/prepararImagen'
 
@@ -28,10 +28,11 @@ const areaSector = ref('')
 const tarjetaAndamio = ref('')
 const contratista = ref('')
 const sistema = ref<SistemaAndamio>(sistemaInicial)
+const anchoCuerpo = ref('')
+const longitudVano = ref('')
 const largoM = ref('')
-const anchoM = ref('')
 const altoM = ref('')
-const niveles = ref('')
+const referenciaVisual = ref(false)
 const diasArriendo = ref('')
 const tarifaClp = ref('')
 const modoTarifa = ref<ModoTarifa>(modoInicial)
@@ -51,10 +52,11 @@ const sucio = computed(() => imagenes.value.length > 0
   || tarjetaAndamio.value.trim() !== ''
   || contratista.value.trim() !== ''
   || notas.value.trim() !== ''
+  || anchoCuerpo.value !== ''
+  || longitudVano.value !== ''
   || largoM.value !== ''
-  || anchoM.value !== ''
   || altoM.value !== ''
-  || niveles.value !== ''
+  || referenciaVisual.value
   || diasArriendo.value !== ''
   || tarifaClp.value !== ''
   || sistema.value !== sistemaInicial
@@ -73,10 +75,11 @@ function reiniciar() {
   tarjetaAndamio.value = ''
   contratista.value = ''
   sistema.value = sistemaInicial
+  anchoCuerpo.value = ''
+  longitudVano.value = ''
   largoM.value = ''
-  anchoM.value = ''
   altoM.value = ''
-  niveles.value = ''
+  referenciaVisual.value = false
   diasArriendo.value = ''
   tarifaClp.value = ''
   modoTarifa.value = modoInicial
@@ -137,6 +140,12 @@ function quitar(id: string) {
   imagenes.value = imagenes.value.filter(imagen => imagen.id !== id)
 }
 
+function medidaCatalogo<T extends number>(valor: string, permitidas: readonly T[]): T | null {
+  if (!valor) return null
+  const numero = Number(valor)
+  return permitidas.find(item => Math.abs(item - numero) < 0.001) ?? null
+}
+
 function identificadorAutomatico(fecha = new Date()) {
   const dia = String(fecha.getDate()).padStart(2, '0')
   const mes = String(fecha.getMonth() + 1).padStart(2, '0')
@@ -152,14 +161,12 @@ function enviar() {
   if (imagenes.value.length < 1) errores.imagenes = 'Agrega al menos una foto.'
   if ([...notas.value].length > 2000) errores.notas = 'Las notas superan 2000 caracteres.'
 
-  const largos = numeroOpcional(largoM.value, 'largoM', 'El largo')
-  const anchos = numeroOpcional(anchoM.value, 'anchoM', 'El ancho')
-  const altos = numeroOpcional(altoM.value, 'altoM', 'El alto')
-  const nivelesNumero = numeroOpcional(niveles.value, 'niveles', 'El número de niveles')
+  const largos = numeroOpcional(largoM.value, 'largoM', 'El largo total medido')
+  const altos = numeroOpcional(altoM.value, 'altoM', 'El alto total medido')
   const dias = numeroOpcional(diasArriendo.value, 'diasArriendo', 'Los días de arriendo')
   const tarifa = numeroOpcional(tarifaClp.value, 'tarifaClp', 'La tarifa')
 
-  if (Object.keys(errores).length > 0 || [largos, anchos, altos, nivelesNumero, dias, tarifa].includes(undefined)) {
+  if (Object.keys(errores).length > 0 || [largos, altos, dias, tarifa].includes(undefined)) {
     if (opcionales.value && Object.keys(errores).some(clave => clave !== 'imagenes')) opcionales.value.open = true
     return
   }
@@ -172,9 +179,12 @@ function enviar() {
     contratista: contratista.value.trim(),
     sistema: sistema.value,
     largoM: largos ?? null,
-    anchoM: anchos ?? null,
+    anchoM: null,
     altoM: altos ?? null,
-    niveles: nivelesNumero ?? null,
+    niveles: null,
+    anchoCuerpoM: medidaCatalogo(anchoCuerpo.value, ANCHOS_VANO_M),
+    longitudVanoM: medidaCatalogo(longitudVano.value, LONGITUDES_VANO_M),
+    referenciaVisual: referenciaVisual.value,
     diasArriendo: dias ?? null,
     tarifaClp: tarifa ?? null,
     modoTarifa: modoTarifa.value,
@@ -308,14 +318,14 @@ function enviar() {
 
     <details ref="opcionales" class="group rounded-2xl border border-slate-200 bg-white">
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
-        <span>Datos opcionales (área, tarjeta, contratista y medidas)</span>
+        <span>Calibración y datos avanzados (opcional)</span>
         <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
         </svg>
       </summary>
       <div class="space-y-3 border-t border-slate-200 px-4 py-4">
         <p class="text-xs leading-5 text-slate-500">
-          Las cotas, si las conoces, mejoran la certeza. Área, tarjeta y contratista quedan en la ficha y en el CSV. Si no indicas área ni tarjeta, la inspección queda con la fecha y la hora.
+          El análisis rápido no necesita estos datos. Si los completas, la modulación y las cotas medidas gobiernan el volumen, el despiece y el esquema. Área, tarjeta y contratista quedan en la ficha y en el CSV.
         </p>
         <div>
           <label class="block text-sm font-semibold text-slate-700" for="area-sector">Área / Sector</label>
@@ -372,35 +382,48 @@ function enviar() {
             </option>
           </select>
         </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700" for="ancho-cuerpo">Ancho de cuerpo</label>
+          <select id="ancho-cuerpo" v-model="anchoCuerpo" :class="campo">
+            <option value="">Automático (IA)</option>
+            <option value="1.09">Estándar (1,09 m - 3 bandejas)</option>
+            <option value="0.73">Pasillo / Fachada (0,73 m - 2 bandejas)</option>
+            <option value="1.4">Ancho doble (1,40 m - 4 bandejas)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700" for="largo-vano">Largo de vano</label>
+          <select id="largo-vano" v-model="longitudVano" :class="campo">
+            <option value="">Automático (IA)</option>
+            <option value="2.07">2,07 m</option>
+            <option value="2.57">2,57 m</option>
+            <option value="3.07">3,07 m</option>
+          </select>
+        </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-sm font-semibold text-slate-700" for="largoM">Largo (m)</label>
-            <input id="largoM" v-model="largoM" type="number" min="0" step="any" inputmode="decimal" :class="campo">
+            <label class="block text-sm font-semibold text-slate-700" for="largoM">Largo total medido (m)</label>
+            <input id="largoM" v-model="largoM" type="number" min="0" step="any" inputmode="decimal" placeholder="Ej. 12,5" :class="campo">
             <p v-if="errores.largoM" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.largoM }}
             </p>
           </div>
           <div>
-            <label class="block text-sm font-semibold text-slate-700" for="anchoM">Ancho (m)</label>
-            <input id="anchoM" v-model="anchoM" type="number" min="0" step="any" inputmode="decimal" :class="campo">
-            <p v-if="errores.anchoM" role="alert" class="mt-1 text-sm text-red-700">
-              {{ errores.anchoM }}
-            </p>
-          </div>
-          <div>
-            <label class="block text-sm font-semibold text-slate-700" for="altoM">Alto (m)</label>
-            <input id="altoM" v-model="altoM" type="number" min="0" step="any" inputmode="decimal" :class="campo">
+            <label class="block text-sm font-semibold text-slate-700" for="altoM">Alto total medido (m)</label>
+            <input id="altoM" v-model="altoM" type="number" min="0" step="any" inputmode="decimal" placeholder="Ej. 8" :class="campo">
             <p v-if="errores.altoM" role="alert" class="mt-1 text-sm text-red-700">
               {{ errores.altoM }}
             </p>
           </div>
-          <div>
-            <label class="block text-sm font-semibold text-slate-700" for="niveles">N° niveles</label>
-            <input id="niveles" v-model="niveles" type="number" min="0" step="any" inputmode="decimal" :class="campo">
-            <p v-if="errores.niveles" role="alert" class="mt-1 text-sm text-red-700">
-              {{ errores.niveles }}
-            </p>
-          </div>
+        </div>
+        <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-sm text-slate-700" for="referencia-visual">
+          <input id="referencia-visual" v-model="referenciaVisual" type="checkbox" class="mt-0.5 h-4 w-4 accent-blue-600">
+          <span>
+            <span class="font-semibold text-slate-800">Incluye referencia visual conocida en la foto</span>
+            <span class="mt-0.5 block text-xs leading-5 text-slate-500">Tarjeta de andamio, cartel A4 o flexómetro abierto a 2,00 m en el primer cuerpo.</span>
+          </span>
+        </label>
+        <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-sm font-semibold text-slate-700" for="diasArriendo">Días de arriendo</label>
             <input id="diasArriendo" v-model="diasArriendo" type="number" min="0" step="any" inputmode="decimal" :class="campo">

@@ -1,9 +1,12 @@
 import type { ConteoVisual, Cubicacion } from '../types/cubicacion.ts'
 import { generarDespieceDeterminista, horasHombreReferenciales } from './despieceDeterminista.ts'
-import { costoArriendoClp, metricasDesdeConteo, pesoTotalKg } from './metricasCubicacion.ts'
+import { costoArriendoClp, metricasCalibradas, pesoTotalKg } from './metricasCubicacion.ts'
 
 export function cubicacionConConteo(actual: Cubicacion, conteo: ConteoVisual): Cubicacion {
-  const metricas = metricasDesdeConteo(conteo)
+  const metricas = metricasCalibradas(conteo, {
+    largoMedidoM: actual.largoMedidoM ?? null,
+    altoMedidoM: actual.altoMedidoM ?? null,
+  })
   const despiece = generarDespieceDeterminista(conteo)
   const horas = horasHombreReferenciales(metricas.volumenNetoM3, conteo.nivelesEstructura)
   return {

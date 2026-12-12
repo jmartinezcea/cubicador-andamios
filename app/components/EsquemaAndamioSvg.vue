@@ -7,6 +7,8 @@ const props = defineProps<{
   nivelesEstructura: number
   nivelesTrabajo: number
   anchoVanoM: number
+  largoTotalM?: number
+  altoTotalM?: number
 }>()
 
 const MAX_VANOS = 12
@@ -16,8 +18,8 @@ const CELDA = 28
 const vanos = computed(() => Math.max(1, Math.min(MAX_VANOS, Math.floor(props.vanosLargo) || 1)))
 const niveles = computed(() => Math.max(1, Math.min(MAX_NIVELES, Math.floor(props.nivelesEstructura) || 1)))
 const recortado = computed(() => props.vanosLargo > MAX_VANOS || props.nivelesEstructura > MAX_NIVELES)
-const largoTotal = computed(() => props.vanosLargo * props.longitudVanoM)
-const altoTotal = computed(() => props.nivelesEstructura * ALTO_NIVEL_M)
+const largoTotal = computed(() => props.largoTotalM ?? props.vanosLargo * props.longitudVanoM)
+const altoTotal = computed(() => props.altoTotalM ?? props.nivelesEstructura * ALTO_NIVEL_M)
 
 const margen = { izq: 68, sup: 8, der: 138, inf: 28 }
 const anchoGrilla = computed(() => vanos.value * CELDA)
@@ -44,7 +46,7 @@ function metros(valor: number) {
       Esquema referencial del conteo
     </h3>
     <p class="mt-0.5 text-xs leading-4 text-slate-500">
-      Alzado frontal. Las cotas usan el conteo completo.
+      Alzado frontal. Las cotas usan el conteo y, si las hay, las medidas de terreno.
     </p>
     <svg
       class="mx-auto mt-2 h-auto max-h-[210px] w-auto print:max-h-[380px]"

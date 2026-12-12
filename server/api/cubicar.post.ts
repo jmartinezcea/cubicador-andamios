@@ -2,6 +2,7 @@ import OpenAI, { APIConnectionError, APIConnectionTimeoutError } from 'openai'
 import { MAX_BASE64_IMAGEN, MAX_CUERPO_BYTES, MAX_IMAGENES, MODELO_POR_DEFECTO, MODELOS } from '#shared/types/cubicacion'
 import { generarDespieceDeterminista } from '#shared/utils/despieceDeterminista'
 import { pesoTotalKg } from '#shared/utils/metricasCubicacion'
+import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
 import { normalizarRespuestaModelo, validarSolicitud } from '#shared/utils/validarCubicacion'
 import { PROMPT_CUBICACION, textoSolicitud } from '../utils/promptCubicacion'
 
@@ -99,9 +100,10 @@ export default defineEventHandler(async (event) => {
         imagenPrincipal: solicitud.valor.imagenes[0]?.dataUrl ?? null,
       }
     }
-    const despiece = generarDespieceDeterminista(cubicacion.valor.conteo)
+    const calibrada = cubicacionConConteo(cubicacion.valor, cubicacion.valor.conteo)
+    const despiece = generarDespieceDeterminista(calibrada.conteo)
     return {
-      ...cubicacion.valor,
+      ...calibrada,
       despiece,
       pesoTotalKg: pesoTotalKg(despiece),
       imagenPrincipal: solicitud.valor.imagenes[0]?.dataUrl ?? null,

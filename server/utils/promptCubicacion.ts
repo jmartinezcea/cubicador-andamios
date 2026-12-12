@@ -4,15 +4,15 @@ export const PROMPT_CUBICACION = `Eres inspector técnico de andamios en terreno
 
 No calcules largo, ancho, alto, volumen ni superficie. El servidor los obtiene de tus conteos. No inventes certeza ni margen: el servidor los fija.
 
-Cuenta solo módulos estándar, usando una persona de cerca de 1,75 m como escala:
+Cuenta solo módulos estándar. Si el mensaje del usuario declara una referencia métrica conocida, úsala como escala. Si no, usa una persona de cerca de 1,75 m.
 - "vanosLargo": si hay andamio, entero >= 1. Módulos en el frente. Si no hay andamio, 0.
-- "longitudVanoM": 2.57 o 3.07, el vano que mejor calza con esa escala.
+- "longitudVanoM": 2.07, 2.57 o 3.07. Si el usuario fijó el largo de vano, devuelve exactamente ese valor.
 - "vanosAncho": entero >= 1. Módulos de profundidad. En general 1.
-- "anchoVanoM": 0.73 o 1.09.
+- "anchoVanoM": 0.73, 1.09 o 1.40. 0.73 m lleva 2 bandejas, 1.09 m lleva 3 y 1.40 m lleva 4. Si el usuario fijó el ancho de cuerpo, devuelve exactamente ese valor.
 - "nivelesEstructura": si hay andamio, entero >= 1. Si no hay andamio, 0. Cuerpos verticales de 2,0 m de altura total. Cuenta TODOS los cuerpos verticales de 2,0 m desde el nivel de piso (incluyendo el primer cuerpo aunque esté parcialmente tapado por vegetación u objetos) hasta el último marco horizontal superior. Si los operarios están trabajando en la plataforma más alta, recuerda que sobre esa plataforma existe al menos 1 cuerpo vertical adicional de baranda/protección (nivelesEstructura >= nivelesTrabajo + 1).
 - "nivelesTrabajo": entero >= 0. Niveles que tienen bandejas metálicas instaladas.
 - "baseObstruida": true si hay objetos tapando el apoyo al suelo; si no, false.
-Si el usuario aportó cotas, elige el vano estándar más cercano. No copies la cota libre.
+Si el usuario midió el largo o el alto total, cuenta los módulos que caben en esa cota y conserva el vano estándar. No reemplaces el conteo por la cota libre: el servidor calibra el volumen con la medida.
 
 Si la foto no muestra un andamio (objetos de oficina, equipos, una fachada vacía u otra estructura que no reconozcas como andamio), no inventes módulos ni despiece. Describe lo que sí se ve con este JSON:
 {
@@ -60,22 +60,32 @@ Forma del JSON:
 }`
 
 export function textoSolicitud(solicitud: SolicitudCubicacion): string {
-  const dato = (valor: number | null, unidad: string) => valor == null
-    ? 'no informado'
-    : `${valor} ${unidad} (cota manual: elige el módulo estándar más cercano)`
+  const dato = (valor: number | null, unidad: string) => valor == null ? 'no informado' : `${valor} ${unidad}`
+  const ancho = solicitud.anchoCuerpoM == null
+    ? 'automático: elige 0.73, 1.09 o 1.40'
+    : `fijado en ${solicitud.anchoCuerpoM} m. Devuelve anchoVanoM ${solicitud.anchoCuerpoM}`
+  const vano = solicitud.longitudVanoM == null
+    ? 'automático: elige 2.07, 2.57 o 3.07'
+    : `fijado en ${solicitud.longitudVanoM} m. Devuelve longitudVanoM ${solicitud.longitudVanoM}`
+  const referencia = solicitud.referenciaVisual
+    ? 'La foto incluye una referencia métrica conocida (tarjeta de andamio, cartel A4 o flexómetro abierto a 2,00 m). Úsala como escala al contar módulos. Si no se distingue, dilo y no inventes la medida.'
+    : 'Sin referencia métrica declarada.'
   return [
     `Inspección: ${solicitud.identificador}`,
     `Área / Sector: ${solicitud.areaSector || 'no informado'}`,
     `TAG o N° tarjeta de andamio: ${solicitud.tarjetaAndamio || 'no informado'}`,
     `Empresa / Contratista: ${solicitud.contratista || 'no informado'}`,
     `Sistema: ${solicitud.sistema}`,
-    `Largo: ${dato(solicitud.largoM, 'm')}`,
-    `Ancho: ${dato(solicitud.anchoM, 'm')}`,
-    `Alto: ${dato(solicitud.altoM, 'm')}`,
-    `Niveles de trabajo: ${dato(solicitud.niveles, '')}`.trim(),
+    `Ancho de cuerpo: ${ancho}`,
+    `Largo de vano: ${vano}`,
+    `Largo total medido: ${dato(solicitud.largoM, 'm')}`,
+    `Alto total medido: ${dato(solicitud.altoM, 'm')}`,
+    `Ancho informado: ${dato(solicitud.anchoM, 'm')}`,
+    `Niveles informados: ${dato(solicitud.niveles, '')}`.trim(),
+    referencia,
     `Días de arriendo: ${dato(solicitud.diasArriendo, '')}`.trim(),
     `Tarifa: ${solicitud.tarifaClp == null ? 'no informada' : `${solicitud.tarifaClp} CLP ${solicitud.modoTarifa}`}`,
     `Notas rápidas: ${solicitud.notas || 'sin notas'}`,
-    'Las imágenes son fotos tomadas en terreno de esta inspección. Devuelve conteos discretos; el servidor calcula las métricas.',
+    'Las imágenes son fotos tomadas en terreno de esta inspección. Devuelve conteos discretos; el servidor calcula el volumen, el despiece y los metros cúbicos de fierro.',
   ].join('\n')
 }
