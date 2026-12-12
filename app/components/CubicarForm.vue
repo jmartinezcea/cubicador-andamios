@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ANCHOS_VANO_M, LONGITUDES_VANO_M, MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type MimeImagen, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
+import { ANCHOS_VANO_M, LONGITUDES_VANO_M, MODELOS, MODELO_POR_DEFECTO, SISTEMAS, MODOS_TARIFA, type MimeImagen, type ModeloCubicacion, type ModoTarifa, type SistemaAndamio, type SolicitudCubicacion } from '#shared/types/cubicacion'
 import { motivoRechazoArchivo } from '#shared/utils/archivosCubicacion'
 import { CALIDAD_JPEG, LADO_MAXIMO_IMAGEN, comprimirImagen } from '../utils/prepararImagen'
 
@@ -38,6 +38,12 @@ const tarifaClp = ref('')
 const modoTarifa = ref<ModoTarifa>(modoInicial)
 const notas = ref('')
 const modelo = ref(MODELO_POR_DEFECTO)
+const etiquetasModelo: Record<ModeloCubicacion, string> = {
+  'google/gemini-3.5-flash': 'Estándar rápido (Recomendado)',
+  'deepseek/deepseek-v4.1-flash': 'Análisis profundo',
+  'qwen/qwen4-35b-a3b': 'Lectura detallada',
+  'minimax/minimax-m3.1-flash': 'Alternativa rápida',
+}
 const imagenes = ref<ImagenLista[]>([])
 const errores = reactive<Record<string, string>>({})
 const errorArchivo = ref('')
@@ -467,7 +473,7 @@ function enviar() {
           <label class="block text-sm font-semibold text-slate-700" for="modelo">Modelo</label>
           <select id="modelo" v-model="modelo" :class="campo">
             <option v-for="opcion in MODELOS" :key="opcion" :value="opcion">
-              {{ opcion }}
+              {{ etiquetasModelo[opcion] }}
             </option>
           </select>
         </div>

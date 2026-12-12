@@ -181,7 +181,7 @@ export function normalizarRespuestaModelo(
     tarifaClp: solicitud.tarifaClp,
   })
   const horas = horasHombreReferenciales(metricas.volumenNetoM3, conteo.nivelesEstructura)
-  const cotizacionIncompleta = (solicitud.diasArriendo == null) !== (solicitud.tarifaClp == null)
+  const cotizacionIncompleta = solicitud.tarifaClp == null && solicitud.diasArriendo != null
   if (cotizacionIncompleta && !supuestos.some(texto => texto.toLowerCase().includes('cotizar'))) {
     supuestos.push(SUPUESTO_SIN_TARIFA)
   }

@@ -2,7 +2,7 @@
 import { ALTO_NIVEL_M, ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type EstadoCriterio, type LineaDespiece, type LongitudVanoM, type VeredictoArmado } from '#shared/types/cubicacion'
 import { evaluacionDe, etiquetaVeredicto } from '#shared/utils/evaluacionNormativa'
 import { generarDespieceDeterminista, horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
-import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
+import { cantidadValida, costoArriendoClp, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
 import { descargarCsv, textoCotasMedidas, textoOrigenModulacion, textoReferenciaVisual } from '../utils/exportarCsv'
 import { SUPUESTO_SIN_TARIFA } from '#shared/utils/validarCubicacion'
@@ -63,10 +63,24 @@ function diverge(medido: number | null | undefined, nominal: number) {
   return Math.abs(medido - nominal) / nominal > 0.15
 }
 
+const valorizacionClp = computed(() => costoArriendoClp({
+  modoTarifa: props.cubicacion.modoTarifa,
+  volumenNetoM3: props.cubicacion.volumenNetoM3,
+  dias: props.cubicacion.diasArriendo,
+  tarifaClp: props.cubicacion.tarifaClp,
+}))
+const detalleValorizacion = computed(() => {
+  if (props.cubicacion.tarifaClp == null) return ''
+  const dias = props.cubicacion.diasArriendo ?? 1
+  const diasTexto = `${formato(dias)} ${dias === 1 ? 'día' : 'días'}`
+  const tarifa = formatoClp(props.cubicacion.tarifaClp)
+  if (props.cubicacion.modoTarifa === 'por m³/día') {
+    return `${formato(props.cubicacion.volumenNetoM3)} m³ × ${tarifa} × ${diasTexto}`
+  }
+  return `${tarifa} × ${diasTexto}`
+})
 const supuestosVisibles = computed(() => {
-  const tieneDias = props.cubicacion.diasArriendo != null
-  const tieneTarifa = props.cubicacion.tarifaClp != null
-  const cotizacionIncompleta = tieneDias !== tieneTarifa
+  const cotizacionIncompleta = props.cubicacion.tarifaClp == null && props.cubicacion.diasArriendo != null
   return props.cubicacion.supuestos.filter(texto => texto !== SUPUESTO_SIN_TARIFA || cotizacionIncompleta)
 })
 
@@ -117,7 +131,8 @@ function formatoHh(valor: number) {
 }
 
 function formatoClp(valor: number) {
-  return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(valor)
+  const monto = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 }).format(Math.round(valor))
+  return `$ ${monto}`
 }
 
 function imprimir() {
@@ -431,12 +446,15 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       />
     </div>
 
-    <section v-if="!sinAndamio && cubicacion.costoClp != null" class="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
+    <section v-if="!sinAndamio && valorizacionClp != null" class="break-inside-avoid rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
       <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Costo estimado
+        Valorización referencial en CLP
       </h3>
       <p class="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
-        {{ formatoClp(cubicacion.costoClp) }}
+        {{ formatoClp(valorizacionClp) }}
+      </p>
+      <p class="mt-1 text-xs leading-5 text-slate-500">
+        {{ detalleValorizacion }}
       </p>
     </section>
 
@@ -486,24 +504,20 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
     </section>
 
     <section v-if="!sinAndamio" class="break-inside-avoid rounded-2xl border border-slate-200 bg-white p-4" aria-label="Pre-certificación visual">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Pre-certificación visual
-          </h3>
-          <p class="mt-1 text-sm leading-6 text-slate-800">
-            {{ evaluacion.resumenVeredicto }}
-          </p>
-        </div>
-        <div class="text-right">
-          <span :class="['inline-flex rounded-full px-2.5 py-1 text-xs font-bold', tonoVeredicto(evaluacion.veredicto)]" style="print-color-adjust: exact; -webkit-print-color-adjust: exact">
-            {{ etiquetaVeredicto(evaluacion.veredicto) }}
-          </span>
-          <p class="mt-1 text-sm font-bold tabular-nums text-slate-900">
-            {{ evaluacion.puntajeConstructivo }}/100
-          </p>
-        </div>
+      <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Pre-certificación visual
+      </h3>
+      <div class="mt-2 flex items-center justify-between gap-3">
+        <span :class="['inline-flex rounded-full px-2.5 py-1 text-xs font-bold', tonoVeredicto(evaluacion.veredicto)]" style="print-color-adjust: exact; -webkit-print-color-adjust: exact">
+          {{ etiquetaVeredicto(evaluacion.veredicto) }}
+        </span>
+        <p class="text-sm font-bold tabular-nums text-slate-900">
+          {{ evaluacion.puntajeConstructivo }}/100
+        </p>
       </div>
+      <p class="mt-2 text-sm leading-6 text-slate-800">
+        {{ evaluacion.resumenVeredicto }}
+      </p>
       <div v-if="evaluacion.piezasFaltantesDetectadas.length" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
         <p class="text-sm font-semibold text-slate-900">
           Piezas faltantes respecto al estándar

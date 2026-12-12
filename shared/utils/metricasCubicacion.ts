@@ -98,13 +98,12 @@ export function costoArriendoClp(entrada: {
   dias: number | null
   tarifaClp: number | null
 }): number | null {
-  if (entrada.dias == null || entrada.tarifaClp == null) {
-    return null
-  }
+  if (entrada.tarifaClp == null) return null
+  const dias = entrada.dias ?? 1
   if (entrada.modoTarifa === 'por m³/día') {
-    return Math.round(entrada.volumenNetoM3 * entrada.dias * entrada.tarifaClp)
+    return Math.round(entrada.volumenNetoM3 * dias * entrada.tarifaClp)
   }
-  return Math.round(entrada.dias * entrada.tarifaClp)
+  return Math.round(dias * entrada.tarifaClp)
 }
 
 function redondear(valor: number): number {

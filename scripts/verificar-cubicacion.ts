@@ -39,12 +39,18 @@ igual('costo sin tarifa', costoArriendoClp({
   tarifaClp: null,
 }), null)
 
-igual('costo sin días', costoArriendoClp({
+igual('costo sin días usa 1 día', costoArriendoClp({
   modoTarifa: 'por día',
   volumenNetoM3: 12.5,
   dias: null,
   tarifaClp: 45000,
-}), null)
+}), 45000)
+igual('costo por m³ sin días usa 1 día', costoArriendoClp({
+  modoTarifa: 'por m³/día',
+  volumenNetoM3: 12.5,
+  dias: null,
+  tarifaClp: 800,
+}), 10000)
 
 igual('peso de línea 12 × 4,5', pesoLineaKg(12, 4.5), 54)
 igual('peso total', pesoTotalKg([

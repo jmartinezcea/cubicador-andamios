@@ -1,7 +1,7 @@
 import type { Cubicacion } from '#shared/types/cubicacion'
 import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { evaluacionDe, textoPiezasFaltantes, textoPreCertificacion } from '#shared/utils/evaluacionNormativa'
-import { rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
+import { costoArriendoClp, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 
 export function textoOrigenModulacion(cubicacion: Pick<Cubicacion, 'modulacionFijada'>): string {
   return cubicacion.modulacionFijada ? 'Fijada en calibración' : 'Detectada por IA'
@@ -57,7 +57,7 @@ export function armarCsv(cubicacion: Cubicacion): string {
     ['Volumen acero m3', numero(fierro.aceroM3)],
     ['HH armado', numero(horasHombreReferenciales(cubicacion.volumenNetoM3, cubicacion.conteo.nivelesEstructura).armado)],
     ['HH desarme', numero(horasHombreReferenciales(cubicacion.volumenNetoM3, cubicacion.conteo.nivelesEstructura).desarme)],
-    ['Costo CLP', cubicacion.costoClp == null ? '' : numero(cubicacion.costoClp)],
+    ['Valorización referencial CLP', textoClp(valorizacionDe(cubicacion))],
     ['Supuestos', cubicacion.supuestos.join(' | ')],
     [],
     ['Pieza', 'Descripcion', 'Cantidad', 'Peso unitario kg', 'Peso total kg'],
@@ -84,7 +84,7 @@ export function descargarCsvConsolidado(inspecciones: Cubicacion[]) {
 
 export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
   const filas: string[][] = [
-    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Origen de modulacion', 'Referencia visual', 'Cotas medidas', 'Pre-certificación visual', 'Piezas faltantes detectadas', 'Volumen m3', 'Superficie m2', 'Peso kg', 'Volumen fierro estibado m3', 'Volumen acero m3', 'HH armado', 'HH desarme'],
+    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Origen de modulacion', 'Referencia visual', 'Cotas medidas', 'Pre-certificación visual', 'Piezas faltantes detectadas', 'Volumen m3', 'Superficie m2', 'Peso kg', 'Volumen fierro estibado m3', 'Volumen acero m3', 'HH armado', 'HH desarme', 'Valorización referencial CLP'],
   ]
   let volumen = 0
   let superficie = 0
@@ -93,6 +93,8 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
   let acero = 0
   let armado = 0
   let desarme = 0
+  let valorizacion = 0
+  let hayValorizacion = false
   const piezas = new Map<string, { cantidad: number, peso: number }>()
   for (const item of inspecciones) {
     const horas = horasHombreReferenciales(item.volumenNetoM3, item.conteo.nivelesEstructura)
@@ -104,6 +106,11 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
     acero += fierro.aceroM3
     armado += horas.armado
     desarme += horas.desarme
+    const monto = valorizacionDe(item)
+    if (monto != null) {
+      hayValorizacion = true
+      valorizacion += monto
+    }
     filas.push([
       item.identificador,
       item.areaSector ?? '',
@@ -122,6 +129,7 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       numero(fierro.aceroM3),
       numero(horas.armado),
       numero(horas.desarme),
+      textoClp(monto),
     ])
     for (const linea of item.despiece) {
       const previa = piezas.get(linea.tipo) ?? { cantidad: 0, peso: 0 }
@@ -131,7 +139,7 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       })
     }
   }
-  filas.push(['Total', '', '', '', '', '', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(estibado)), numero(redondear(acero)), numero(redondear(armado)), numero(redondear(desarme))])
+  filas.push(['Total', '', '', '', '', '', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(estibado)), numero(redondear(acero)), numero(redondear(armado)), numero(redondear(desarme)), textoClp(hayValorizacion ? valorizacion : null)])
   filas.push([])
   filas.push(['Pieza', 'Cantidad', 'Peso total kg'])
   for (const [tipo, linea] of piezas) {
@@ -179,6 +187,21 @@ function nombreSeguro(valor: string): string {
 
 function redondear(valor: number): number {
   return Math.round(valor * 10) / 10
+}
+
+function valorizacionDe(cubicacion: Cubicacion): number | null {
+  return costoArriendoClp({
+    modoTarifa: cubicacion.modoTarifa,
+    volumenNetoM3: cubicacion.volumenNetoM3,
+    dias: cubicacion.diasArriendo,
+    tarifaClp: cubicacion.tarifaClp,
+  })
+}
+
+function textoClp(valor: number | null): string {
+  if (valor == null) return ''
+  const monto = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 }).format(Math.round(valor))
+  return `$ ${monto}`
 }
 
 function numero(valor: number): string {
