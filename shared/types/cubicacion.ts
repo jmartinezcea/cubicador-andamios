@@ -132,6 +132,8 @@ export interface Cubicacion {
   volumenNetoM3: number
   superficiePlataformasM2: number
   pesoTotalKg: number
+  hhArmado: number
+  hhDesarme: number
   costoClp: number | null
   diasArriendo: number | null
   tarifaClp: number | null

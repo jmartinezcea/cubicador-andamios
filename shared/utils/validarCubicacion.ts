@@ -32,6 +32,7 @@ import {
   pesoTotalKg,
 } from './metricasCubicacion.ts'
 import { aplicarDespieceEstandarChile } from './despieceChile.ts'
+import { horasHombreReferenciales } from './despieceDeterminista.ts'
 
 export type Resultado<T> = { ok: true, valor: T } | { ok: false, error: string }
 
@@ -147,6 +148,7 @@ export function normalizarRespuestaModelo(
     dias: solicitud.diasArriendo,
     tarifaClp: solicitud.tarifaClp,
   })
+  const horas = horasHombreReferenciales(metricas.volumenNetoM3, conteo.valor.nivelesEstructura)
   const cotizacionIncompleta = (solicitud.diasArriendo == null) !== (solicitud.tarifaClp == null)
   if (cotizacionIncompleta && !supuestos.some(texto => texto.toLowerCase().includes('cotizar'))) {
     supuestos.push(SUPUESTO_SIN_TARIFA)
@@ -183,6 +185,8 @@ export function normalizarRespuestaModelo(
       volumenNetoM3: metricas.volumenNetoM3,
       superficiePlataformasM2: metricas.superficiePlataformasM2,
       pesoTotalKg: pesoTotalKg(despieceChile),
+      hhArmado: horas.armado,
+      hhDesarme: horas.desarme,
       costoClp,
       diasArriendo: solicitud.diasArriendo,
       tarifaClp: solicitud.tarifaClp,
@@ -241,6 +245,8 @@ function cubicacionSinAndamio(
       volumenNetoM3: 0,
       superficiePlataformasM2: 0,
       pesoTotalKg: 0,
+      hhArmado: 0,
+      hhDesarme: 0,
       costoClp: null,
       diasArriendo: solicitud.diasArriendo,
       tarifaClp: solicitud.tarifaClp,

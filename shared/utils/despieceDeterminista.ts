@@ -83,3 +83,21 @@ export function generarDespieceDeterminista(conteo: ConteoDespiece): LineaDespie
 function metros(valor: number): string {
   return String(valor).replace('.', ',')
 }
+
+export const RENDIMIENTO_ARMADO_HH_M3 = 0.55
+export const FACTOR_ALTURA_HH = 1.15
+export const UMBRAL_NIVELES_ALTURA = 4
+export const FRACCION_DESARME = 0.6
+
+export function horasHombreReferenciales(volumenNetoM3: number, nivelesEstructura: number) {
+  const factor = nivelesEstructura >= UMBRAL_NIVELES_ALTURA ? FACTOR_ALTURA_HH : 1
+  const armado = redondear1(Math.max(0, volumenNetoM3) * RENDIMIENTO_ARMADO_HH_M3 * factor)
+  return {
+    armado,
+    desarme: redondear1(armado * FRACCION_DESARME),
+  }
+}
+
+function redondear1(valor: number): number {
+  return Math.round(valor * 10) / 10
+}

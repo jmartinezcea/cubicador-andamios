@@ -1,4 +1,5 @@
 import type { Cubicacion } from '#shared/types/cubicacion'
+import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
 import { rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 
 export function armarCsv(cubicacion: Cubicacion): string {
@@ -22,6 +23,8 @@ export function armarCsv(cubicacion: Cubicacion): string {
     ['Volumen neto m3', numero(cubicacion.volumenNetoM3)],
     ['Superficie plataformas m2', numero(cubicacion.superficiePlataformasM2)],
     ['Peso total kg', numero(cubicacion.pesoTotalKg)],
+    ['HH armado', numero(horasHombreReferenciales(cubicacion.volumenNetoM3, cubicacion.conteo.nivelesEstructura).armado)],
+    ['HH desarme', numero(horasHombreReferenciales(cubicacion.volumenNetoM3, cubicacion.conteo.nivelesEstructura).desarme)],
     ['Costo CLP', cubicacion.costoClp == null ? '' : numero(cubicacion.costoClp)],
     ['Supuestos', cubicacion.supuestos.join(' | ')],
     [],
@@ -34,17 +37,101 @@ export function armarCsv(cubicacion: Cubicacion): string {
       numero(linea.pesoTotalKg),
     ]),
   ]
-  return `\uFEFF${filas.map(fila => fila.map(celda).join(';')).join('\r\n')}`
+  return serializar(filas)
 }
 
 export function descargarCsv(cubicacion: Cubicacion) {
-  const blob = new Blob([armarCsv(cubicacion)], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
+  const nombre = `cubicacion-${nombreSeguro(cubicacion.identificador)}.csv`
+  void entregarCsv(nombre, armarCsv(cubicacion))
+}
+
+export function descargarCsvConsolidado(inspecciones: Cubicacion[]) {
+  const nombre = `consolidado-${inspecciones.length}-inspecciones.csv`
+  void entregarCsv(nombre, armarCsvConsolidado(inspecciones))
+}
+
+export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
+  const filas: string[][] = [
+    ['Inspeccion', 'Sistema', 'Volumen m3', 'Superficie m2', 'Peso kg', 'HH armado', 'HH desarme'],
+  ]
+  let volumen = 0
+  let superficie = 0
+  let peso = 0
+  let armado = 0
+  let desarme = 0
+  const piezas = new Map<string, { cantidad: number, peso: number }>()
+  for (const item of inspecciones) {
+    const horas = horasHombreReferenciales(item.volumenNetoM3, item.conteo.nivelesEstructura)
+    volumen += item.volumenNetoM3
+    superficie += item.superficiePlataformasM2
+    peso += item.pesoTotalKg
+    armado += horas.armado
+    desarme += horas.desarme
+    filas.push([
+      item.identificador,
+      item.sistema,
+      numero(item.volumenNetoM3),
+      numero(item.superficiePlataformasM2),
+      numero(item.pesoTotalKg),
+      numero(horas.armado),
+      numero(horas.desarme),
+    ])
+    for (const linea of item.despiece) {
+      const previa = piezas.get(linea.tipo) ?? { cantidad: 0, peso: 0 }
+      piezas.set(linea.tipo, {
+        cantidad: previa.cantidad + linea.cantidad,
+        peso: previa.peso + linea.pesoTotalKg,
+      })
+    }
+  }
+  filas.push(['Total', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(armado)), numero(redondear(desarme))])
+  filas.push([])
+  filas.push(['Pieza', 'Cantidad', 'Peso total kg'])
+  for (const [tipo, linea] of piezas) {
+    filas.push([tipo, numero(linea.cantidad), numero(redondear(linea.peso))])
+  }
+  return serializar(filas)
+}
+
+async function entregarCsv(nombre: string, contenido: string) {
+  const archivo = new File([contenido], nombre, { type: 'text/csv' })
+  if (puedeCompartir(archivo)) {
+    try {
+      await navigator.share({ files: [archivo], title: nombre })
+      return
+    }
+    catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+    }
+  }
+  const url = URL.createObjectURL(new Blob([contenido], { type: 'text/csv;charset=utf-8' }))
   const enlace = document.createElement('a')
   enlace.href = url
-  enlace.download = `cubicacion-${cubicacion.identificador.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}.csv`
+  enlace.download = nombre
   enlace.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
+function puedeCompartir(archivo: File): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false
+  try {
+    return navigator.canShare({ files: [archivo] })
+  }
+  catch {
+    return false
+  }
+}
+
+function serializar(filas: string[][]): string {
+  return `\uFEFF${filas.map(fila => fila.map(celda).join(';')).join('\r\n')}`
+}
+
+function nombreSeguro(valor: string): string {
+  return valor.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'inspeccion'
+}
+
+function redondear(valor: number): number {
+  return Math.round(valor * 10) / 10
 }
 
 function numero(valor: number): string {

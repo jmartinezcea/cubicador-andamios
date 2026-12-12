@@ -1,4 +1,5 @@
 import type { ConteoVisual, Cubicacion, LineaDespiece, TipoPieza } from '../../shared/types/cubicacion.ts'
+import { horasHombreReferenciales } from '../../shared/utils/despieceDeterminista.ts'
 import {
   certezaDeterminista,
   costoArriendoClp,
@@ -24,8 +25,9 @@ function conPeso(cubicacion: Omit<Cubicacion, 'pesoTotalKg'>): Cubicacion {
   return { ...cubicacion, pesoTotalKg: pesoTotalKg(cubicacion.despiece) }
 }
 
-function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal'> & { conteo: ConteoVisual }): Cubicacion {
+function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' | 'hhDesarme' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal'> & { conteo: ConteoVisual }): Cubicacion {
   const metricas = metricasDesdeConteo(base.conteo)
+  const horas = horasHombreReferenciales(metricas.volumenNetoM3, base.conteo.nivelesEstructura)
   const certezaPorcentaje = certezaDeterminista(false, base.conteo.baseObstruida)
   const margenErrorPorcentaje = margenDesdeCerteza(certezaPorcentaje)
   return conPeso({
@@ -42,6 +44,8 @@ function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'dimensione
     motivoCerteza: motivoCertezaDeterminista(certezaPorcentaje, margenErrorPorcentaje, false, base.conteo.baseObstruida),
     volumenNetoM3: metricas.volumenNetoM3,
     superficiePlataformasM2: metricas.superficiePlataformasM2,
+    hhArmado: horas.armado,
+    hhDesarme: horas.desarme,
     costoClp: costoArriendoClp({
       modoTarifa: base.modoTarifa,
       volumenNetoM3: metricas.volumenNetoM3,

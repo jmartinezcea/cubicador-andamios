@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ConteoVisual, Cubicacion, LineaDespiece } from '#shared/types/cubicacion'
+import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
 import { descargarCsv } from '../utils/exportarCsv'
@@ -19,6 +20,7 @@ const tono = computed(() => {
 })
 
 const rango = computed(() => rangoVolumenM3(props.cubicacion.volumenNetoM3, props.cubicacion.margenErrorPorcentaje))
+const manoObra = computed(() => horasHombreReferenciales(props.cubicacion.volumenNetoM3, props.cubicacion.conteo.nivelesEstructura))
 
 const sinAndamio = computed(() => props.cubicacion.esAndamio === false || props.cubicacion.despiece.length === 0)
 
@@ -49,6 +51,10 @@ const indicadores = computed(() => [
 
 function formato(valor: number) {
   return new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 }).format(valor)
+}
+
+function formatoHh(valor: number) {
+  return new Intl.NumberFormat('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(valor)
 }
 
 function formatoClp(valor: number) {
@@ -201,6 +207,12 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       </section>
     </div>
 
+    <p v-if="!sinAndamio" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+      <span class="font-semibold text-slate-900">Mano de obra referencial:</span>
+      {{ formatoHh(manoObra.armado) }} HH armado · {{ formatoHh(manoObra.desarme) }} HH desarme
+      <span class="mt-1 block text-xs leading-5 text-slate-500">Rendimiento referencial para planificar la cuadrilla.</span>
+    </p>
+
     <details v-if="!sinAndamio" class="rounded-2xl border border-slate-200 print:hidden">
       <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
         Corregir vanos o niveles detectados
@@ -338,7 +350,10 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
               {{ linea.descripcion }} · {{ formato(linea.pesoUnitarioKg) }} kg c/u
             </p>
           </div>
-          <div class="flex items-center gap-1">
+          <p class="hidden text-sm font-bold tabular-nums text-slate-900 print:block">
+            {{ linea.cantidad }}
+          </p>
+          <div class="no-imprimir flex items-center gap-1 print:hidden">
             <button
               type="button"
               class="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-lg font-bold text-slate-800"
@@ -382,6 +397,9 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
           {{ supuesto }}
         </li>
       </ul>
+      <p v-if="!sinAndamio" class="px-4 pb-2 text-sm leading-6 text-slate-700">
+        Las horas-hombre de armado y desarme son un rendimiento referencial para planificar la cuadrilla, no un valor certificado.
+      </p>
       <p class="px-4 pb-4 text-xs leading-5 text-slate-500">
         Estimación no certificada. Los pesos unitarios son una referencia.
       </p>

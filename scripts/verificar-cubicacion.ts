@@ -301,6 +301,19 @@ const angostas = generarDespieceDeterminista({
 })
 igual('bandejas angostas de catálogo', angostas.find(linea => linea.tipo === 'Bandejas metálicas')?.cantidad, 12)
 
+const { horasHombreReferenciales } = await import('../shared/utils/despieceDeterminista.ts')
+const horasBajas = horasHombreReferenciales(10, 3)
+igual('hh armado bajo', horasBajas.armado, 5.5)
+igual('hh desarme bajo', horasBajas.desarme, 3.3)
+const horasAltas = horasHombreReferenciales(10, 4)
+igual('hh armado en altura', horasAltas.armado, 6.3)
+igual('hh desarme en altura', horasAltas.desarme, 3.8)
+if (solicitudOk.ok) {
+  const conHoras = normalizarRespuestaModelo(respuestaBase(), solicitudOk.valor)
+  if (!conHoras.ok) fallos.push(`horas en ficha: ${conHoras.error}`)
+  else igual('hh de la ficha', conHoras.valor.hhArmado, horasHombreReferenciales(26.8, 2).armado)
+}
+
 if (fallos.length > 0) {
   console.error(fallos.join('\n'))
   process.exit(1)

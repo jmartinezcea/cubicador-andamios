@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Cubicacion, SolicitudCubicacion } from '#shared/types/cubicacion'
+import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
+import { descargarCsvConsolidado } from '../utils/exportarCsv'
 
 useHead({ title: 'Cubicador Online' })
 
@@ -19,12 +21,20 @@ const {
   olvidarFotos,
   cerrar,
 } = useHistorialCubicacion()
+const MENSAJE_RED = 'La conexión tardó demasiado o se interrumpió la señal. Revisa tu red e intenta nuevamente.'
+
 const errorCalculo = ref('')
+const puedeReintentar = ref(false)
 const enviando = ref(false)
 const historialAbierto = ref(false)
 const confirmarBorrado = ref(false)
+const seleccionadas = ref<string[]>([])
 const formulario = ref<{ reiniciar: () => void } | null>(null)
 let temporizadorBorrado = 0
+let temporizadorRed = 0
+let controlador: AbortController | null = null
+let motivoAborto: 'usuario' | 'timeout' | null = null
+let ultimaSolicitud: SolicitudCubicacion | null = null
 
 const guardados = computed(() => entradas.value)
 const visible = computed(() => {
@@ -50,6 +60,8 @@ watch(historialAbierto, (abierto) => {
 
 watch(guardados, (lista) => {
   if (!lista.length) cancelarConfirmacion()
+  const ids = new Set(lista.map(item => item.id))
+  seleccionadas.value = seleccionadas.value.filter(id => ids.has(id))
 })
 
 function onEscape(evento: KeyboardEvent) {
@@ -65,6 +77,9 @@ onBeforeUnmount(() => {
   document.body.style.overflow = ''
   window.removeEventListener('keydown', onEscape)
   cancelarConfirmacion()
+  window.clearTimeout(temporizadorRed)
+  motivoAborto = 'usuario'
+  controlador?.abort()
 })
 
 function desplazar(destino: 'resultado' | 'inicio') {
@@ -77,19 +92,67 @@ function desplazar(destino: 'resultado' | 'inicio') {
 }
 
 async function alEnviar(solicitud: SolicitudCubicacion) {
+  if (enviando.value) return
+  ultimaSolicitud = solicitud
   errorCalculo.value = ''
+  puedeReintentar.value = false
   enviando.value = true
+  motivoAborto = null
+  const actual = new AbortController()
+  controlador = actual
+  window.clearTimeout(temporizadorRed)
+  temporizadorRed = window.setTimeout(() => {
+    if (motivoAborto) return
+    motivoAborto = 'timeout'
+    actual.abort()
+  }, 45000)
   try {
-    await anteponer(await $fetch<Cubicacion>('/api/cubicar', { method: 'POST', body: solicitud }))
+    await anteponer(await $fetch<Cubicacion>('/api/cubicar', {
+      method: 'POST',
+      body: solicitud,
+      signal: actual.signal,
+    }))
     await nextTick()
     desplazar('resultado')
   }
   catch (error) {
-    errorCalculo.value = mensajeError(error)
+    if (motivoAborto === 'usuario') {
+      errorCalculo.value = ''
+      puedeReintentar.value = false
+    }
+    else if (motivoAborto === 'timeout' || esFalloDeRed(error)) {
+      errorCalculo.value = MENSAJE_RED
+      puedeReintentar.value = true
+    }
+    else {
+      errorCalculo.value = mensajeError(error)
+      puedeReintentar.value = errorCalculo.value === MENSAJE_RED
+    }
   }
   finally {
+    window.clearTimeout(temporizadorRed)
+    temporizadorRed = 0
+    if (controlador === actual) controlador = null
     enviando.value = false
   }
+}
+
+function cancelarAnalisis() {
+  motivoAborto = 'usuario'
+  controlador?.abort()
+}
+
+function reintentarAnalisis() {
+  if (ultimaSolicitud) void alEnviar(ultimaSolicitud)
+}
+
+function esFalloDeRed(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === 'AbortError') return true
+  if (!error || typeof error !== 'object') return false
+  const detalle = error as { statusCode?: number, message?: string, data?: { message?: unknown } }
+  if (detalle.statusCode === 504) return true
+  if (detalle.data?.message === MENSAJE_RED) return true
+  return !detalle.statusCode && /fetch|network|abort|timeout|failed/i.test(detalle.message || '')
 }
 
 function mensajeError(error: unknown): string {
@@ -155,6 +218,36 @@ function eliminarGuardada(id: string) {
 function formato(valor: number) {
   return new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 }).format(valor)
 }
+
+function esCubicable(entrada: Cubicacion) {
+  return entrada.esAndamio !== false && entrada.despiece.length > 0
+}
+
+function alternarSeleccion(id: string) {
+  seleccionadas.value = seleccionadas.value.includes(id)
+    ? seleccionadas.value.filter(item => item !== id)
+    : [...seleccionadas.value, id]
+}
+
+const consolidado = computed(() => {
+  const items = guardados.value.filter(item => seleccionadas.value.includes(item.id) && esCubicable(item))
+  return items.reduce((suma, item) => {
+    const horas = horasHombreReferenciales(item.volumenNetoM3, item.conteo.nivelesEstructura)
+    return {
+      items,
+      volumen: suma.volumen + item.volumenNetoM3,
+      superficie: suma.superficie + item.superficiePlataformasM2,
+      peso: suma.peso + item.pesoTotalKg,
+      armado: suma.armado + horas.armado,
+      desarme: suma.desarme + horas.desarme,
+    }
+  }, { items: [] as Cubicacion[], volumen: 0, superficie: 0, peso: 0, armado: 0, desarme: 0 })
+})
+
+function exportarConsolidado() {
+  if (consolidado.value.items.length < 2) return
+  descargarCsvConsolidado(consolidado.value.items)
+}
 </script>
 
 <template>
@@ -204,14 +297,23 @@ function formato(valor: number) {
           :enviando="enviando"
           :hay-inspeccion="Boolean(activa)"
           @enviar="alEnviar"
+          @cancelar="cancelarAnalisis"
           @limpiar="limpiarInspeccion"
         />
         <p v-if="avisoCapacidad" role="alert" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
           {{ avisoCapacidad }}
         </p>
-        <p v-if="errorCalculo" role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {{ errorCalculo }}
-        </p>
+        <div v-if="errorCalculo" role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-800">
+          <p>{{ errorCalculo }}</p>
+          <button
+            v-if="puedeReintentar"
+            type="button"
+            class="mt-3 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700"
+            @click="reintentarAnalisis"
+          >
+            Reintentar análisis
+          </button>
+        </div>
       </section>
 
       <section
@@ -252,6 +354,39 @@ function formato(valor: number) {
             </button>
           </div>
           <div class="flex-1 space-y-6 overflow-y-auto px-4 py-4">
+            <section v-if="consolidado.items.length >= 2" aria-label="Consolidado seleccionado" class="rounded-2xl border border-slate-200 bg-white p-3">
+              <h3 class="text-sm font-bold text-slate-900">
+                Consolidado seleccionado ({{ consolidado.items.length }} inspecciones)
+              </h3>
+              <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Volumen</dt>
+                  <dd class="font-bold tabular-nums text-slate-900">{{ formato(consolidado.volumen) }} m³</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Superficie</dt>
+                  <dd class="font-bold tabular-nums text-slate-900">{{ formato(consolidado.superficie) }} m²</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Peso total</dt>
+                  <dd class="font-bold tabular-nums text-slate-900">{{ formato(consolidado.peso) }} kg</dd>
+                </div>
+                <div>
+                  <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">HH totales</dt>
+                  <dd class="font-bold tabular-nums text-slate-900">{{ formato(consolidado.armado) }} / {{ formato(consolidado.desarme) }}</dd>
+                </div>
+              </dl>
+              <p class="mt-1 text-xs text-slate-500">
+                Armado / desarme, en horas-hombre referenciales.
+              </p>
+              <button
+                type="button"
+                class="mt-3 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700"
+                @click="exportarConsolidado"
+              >
+                Exportar CSV consolidado
+              </button>
+            </section>
             <section aria-label="Inspecciones guardadas">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -270,7 +405,16 @@ function formato(valor: number) {
                 </button>
               </div>
               <ul v-if="guardados.length" class="mt-2 space-y-2">
-                <li v-for="entrada in guardados" :key="entrada.id" class="relative">
+                <li v-for="entrada in guardados" :key="entrada.id" class="flex items-center gap-2">
+                  <input
+                    v-if="esCubicable(entrada)"
+                    type="checkbox"
+                    class="h-5 w-5 shrink-0 accent-blue-600"
+                    :checked="seleccionadas.includes(entrada.id)"
+                    :aria-label="`Incluir ${entrada.identificador} en el consolidado`"
+                    @change="alternarSeleccion(entrada.id)"
+                  >
+                  <div class="relative min-w-0 flex-1">
                   <button
                     type="button"
                     class="w-full rounded-2xl border px-3 py-3 pr-11 text-left"
@@ -290,6 +434,7 @@ function formato(valor: number) {
                   >
                     ×
                   </button>
+                  </div>
                 </li>
               </ul>
               <p v-else class="mt-2 rounded-2xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500">

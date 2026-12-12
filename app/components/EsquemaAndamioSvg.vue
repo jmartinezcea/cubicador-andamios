@@ -47,7 +47,7 @@ function metros(valor: number) {
       Alzado frontal. Las cotas usan el conteo completo.
     </p>
     <svg
-      class="mx-auto mt-2 h-auto max-h-[210px] w-auto"
+      class="mx-auto mt-2 h-auto max-h-[210px] w-auto print:max-h-[380px]"
       :viewBox="viewBox"
       role="img"
       :aria-label="`Alzado de ${vanosLargo} vanos y ${nivelesEstructura} niveles`"
@@ -132,6 +132,10 @@ function metros(valor: number) {
 @media print {
   .esquema-referencial {
     break-inside: avoid;
+  }
+
+  .esquema-referencial svg {
+    max-height: 380px;
   }
 }
 </style>

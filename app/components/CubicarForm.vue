@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   enviar: [solicitud: SolicitudCubicacion]
+  cancelar: []
   limpiar: []
 }>()
 
@@ -272,6 +273,14 @@ function enviar() {
           <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
         </svg>
         <span class="relative">{{ enviando ? 'Analizando geometría y despiece...' : 'Analizar estructura' }}</span>
+      </button>
+      <button
+        v-if="enviando"
+        type="button"
+        class="inline-flex min-h-14 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        @click="emit('cancelar')"
+      >
+        Cancelar
       </button>
       <button
         v-if="mostrarLimpiar"

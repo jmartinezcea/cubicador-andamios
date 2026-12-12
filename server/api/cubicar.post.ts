@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import OpenAI, { APIConnectionError, APIConnectionTimeoutError } from 'openai'
 import { MAX_BASE64_IMAGEN, MAX_CUERPO_BYTES, MAX_IMAGENES, MODELO_POR_DEFECTO, MODELOS } from '#shared/types/cubicacion'
 import { generarDespieceDeterminista } from '#shared/utils/despieceDeterminista'
 import { pesoTotalKg } from '#shared/utils/metricasCubicacion'
@@ -48,6 +48,8 @@ export default defineEventHandler(async (event) => {
     const cliente = new OpenAI({
       baseURL: 'https://openrouter.ai/api/v1',
       apiKey: clave,
+      timeout: 42000,
+      maxRetries: 0,
       defaultHeaders: {
         'HTTP-Referer': 'http://localhost:3000',
         'X-Title': 'Cubicador Andamios',
@@ -106,6 +108,9 @@ export default defineEventHandler(async (event) => {
     }
   }
   catch (error) {
+    if (error instanceof APIConnectionTimeoutError || error instanceof APIConnectionError) {
+      return errorJson(event, 504, 'La conexión tardó demasiado o se interrumpió la señal. Revisa tu red e intenta nuevamente.')
+    }
     const motivo = mensajeProveedor(error, clave)
     console.error('Fallo de cubicación', motivo)
     return errorJson(event, 502, motivo)
