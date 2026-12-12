@@ -1,5 +1,6 @@
 import type { Cubicacion } from '#shared/types/cubicacion'
 import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
+import { evaluacionDe, textoPiezasFaltantes, textoPreCertificacion } from '#shared/utils/evaluacionNormativa'
 import { rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 
 export function textoOrigenModulacion(cubicacion: Pick<Cubicacion, 'modulacionFijada'>): string {
@@ -35,6 +36,8 @@ export function armarCsv(cubicacion: Cubicacion): string {
     ['Origen de modulacion', textoOrigenModulacion(cubicacion)],
     ['Referencia visual', textoReferenciaVisual(cubicacion)],
     ['Cotas medidas', textoCotasMedidas(cubicacion)],
+    ['Pre-certificación visual', textoPreCertificacion(evaluacionDe(cubicacion))],
+    ['Piezas faltantes detectadas', textoPiezasFaltantes(evaluacionDe(cubicacion))],
     ['Certeza %', numero(cubicacion.certezaPorcentaje)],
     ['Margen de error %', numero(cubicacion.margenErrorPorcentaje)],
     ['Volumen minimo m3', numero(rango.minimo)],
@@ -81,7 +84,7 @@ export function descargarCsvConsolidado(inspecciones: Cubicacion[]) {
 
 export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
   const filas: string[][] = [
-    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Origen de modulacion', 'Referencia visual', 'Cotas medidas', 'Volumen m3', 'Superficie m2', 'Peso kg', 'Volumen fierro estibado m3', 'Volumen acero m3', 'HH armado', 'HH desarme'],
+    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Origen de modulacion', 'Referencia visual', 'Cotas medidas', 'Pre-certificación visual', 'Piezas faltantes detectadas', 'Volumen m3', 'Superficie m2', 'Peso kg', 'Volumen fierro estibado m3', 'Volumen acero m3', 'HH armado', 'HH desarme'],
   ]
   let volumen = 0
   let superficie = 0
@@ -110,6 +113,8 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       textoOrigenModulacion(item),
       textoReferenciaVisual(item),
       textoCotasMedidas(item),
+      textoPreCertificacion(evaluacionDe(item)),
+      textoPiezasFaltantes(evaluacionDe(item)),
       numero(item.volumenNetoM3),
       numero(item.superficiePlataformasM2),
       numero(item.pesoTotalKg),
@@ -126,7 +131,7 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       })
     }
   }
-  filas.push(['Total', '', '', '', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(estibado)), numero(redondear(acero)), numero(redondear(armado)), numero(redondear(desarme))])
+  filas.push(['Total', '', '', '', '', '', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(estibado)), numero(redondear(acero)), numero(redondear(armado)), numero(redondear(desarme))])
   filas.push([])
   filas.push(['Pieza', 'Cantidad', 'Peso total kg'])
   for (const [tipo, linea] of piezas) {

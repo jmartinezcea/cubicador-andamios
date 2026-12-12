@@ -228,6 +228,9 @@ function enviar() {
       <p class="mt-1 text-sm text-slate-500">
         Hasta 4 fotos · JPG, PNG o WebP (máx. 15 MB c/u)
       </p>
+      <p class="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">
+        Puedes subir hasta 4 fotos de distintos ángulos del mismo andamio sin duplicar piezas.
+      </p>
       <span
         v-if="imagenes.length && !enviando"
         class="mt-3 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"

@@ -121,6 +121,27 @@ export interface DimensionesEstimadas {
   cuerposFrente: number
 }
 
+export const VEREDICTOS_ARMADO = ['CUMPLE', 'CON_OBSERVACIONES', 'NO_CUMPLE'] as const
+export const ESTADOS_CRITERIO = ['OK', 'ALERTA', 'NO_VISIBLE'] as const
+
+export type VeredictoArmado = (typeof VEREDICTOS_ARMADO)[number]
+export type EstadoCriterio = (typeof ESTADOS_CRITERIO)[number]
+
+export interface CriterioNormativo {
+  id: string
+  titulo: string
+  estado: EstadoCriterio
+  detalle: string
+}
+
+export interface EvaluacionNormativa {
+  veredicto: VeredictoArmado
+  puntajeConstructivo: number
+  resumenVeredicto: string
+  piezasFaltantesDetectadas: string[]
+  criterios: CriterioNormativo[]
+}
+
 export interface Cubicacion {
   id: string
   identificador: string
@@ -155,4 +176,7 @@ export interface Cubicacion {
   supuestos: string[]
   creadoEn: string
   imagenPrincipal: string | null
+  encuadreCortado: boolean
+  notaEncuadre: string
+  evaluacionNormativa: EvaluacionNormativa
 }

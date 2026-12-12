@@ -21,6 +21,7 @@ import {
   type SolicitudCubicacion,
   type TipoPieza,
 } from '../types/cubicacion.ts'
+import { normalizarEncuadre, normalizarEvaluacion } from './evaluacionNormativa.ts'
 import {
   certezaDeterminista,
   certezaPorCotaMedida,
@@ -194,6 +195,8 @@ export function normalizarRespuestaModelo(
   if ((solicitud.anchoCuerpoM != null || solicitud.longitudVanoM != null) && !supuestos.includes(SUPUESTO_MODULACION_FIJADA)) {
     supuestos.push(SUPUESTO_MODULACION_FIJADA)
   }
+  const encuadre = normalizarEncuadre(entrada)
+  const evaluacionNormativa = normalizarEvaluacion(entrada.evaluacionNormativa)
 
   return {
     ok: true,
@@ -237,6 +240,9 @@ export function normalizarRespuestaModelo(
       supuestos,
       creadoEn: new Date().toISOString(),
       imagenPrincipal: null,
+      encuadreCortado: encuadre.encuadreCortado,
+      notaEncuadre: encuadre.notaEncuadre,
+      evaluacionNormativa,
     },
   }
 }
@@ -254,6 +260,7 @@ function cubicacionSinAndamio(
   solicitud: SolicitudCubicacion,
 ): Resultado<Cubicacion> {
   const resumen = typeof entrada.resumenEstructura === 'string' ? entrada.resumenEstructura.trim() : ''
+  const encuadre = normalizarEncuadre(entrada)
   return {
     ok: true,
     valor: {
@@ -304,6 +311,9 @@ function cubicacionSinAndamio(
       supuestos: [],
       creadoEn: new Date().toISOString(),
       imagenPrincipal: null,
+      encuadreCortado: encuadre.encuadreCortado,
+      notaEncuadre: encuadre.notaEncuadre,
+      evaluacionNormativa: normalizarEvaluacion(entrada.evaluacionNormativa),
     },
   }
 }

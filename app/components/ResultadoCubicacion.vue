@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ALTO_NIVEL_M, ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type LineaDespiece, type LongitudVanoM } from '#shared/types/cubicacion'
+import { ALTO_NIVEL_M, ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type EstadoCriterio, type LineaDespiece, type LongitudVanoM, type VeredictoArmado } from '#shared/types/cubicacion'
+import { evaluacionDe, etiquetaVeredicto } from '#shared/utils/evaluacionNormativa'
 import { generarDespieceDeterminista, horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
@@ -29,6 +30,8 @@ const fierro = computed(() => volumenesFierro(
 ))
 
 const sinAndamio = computed(() => props.cubicacion.esAndamio === false || props.cubicacion.despiece.length === 0)
+const evaluacion = computed(() => evaluacionDe(props.cubicacion))
+const notaEncuadre = computed(() => (props.cubicacion.notaEncuadre || 'El andamio continúa fuera del encuadre de las fotos').replace(/\.+$/, ''))
 const largoMedido = computed(() => props.cubicacion.largoMedidoM ?? null)
 const altoMedido = computed(() => props.cubicacion.altoMedidoM ?? null)
 const hayCotaMedida = computed(() => largoMedido.value != null || altoMedido.value != null)
@@ -84,6 +87,22 @@ const indicadores = computed(() => [
   },
   { etiqueta: 'Peso Total (kg)', valor: formato(props.cubicacion.pesoTotalKg), acento: 'bg-blue-600', icono: 'peso' },
 ])
+
+function tonoVeredicto(veredicto: VeredictoArmado) {
+  if (veredicto === 'CUMPLE') return 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+  if (veredicto === 'NO_CUMPLE') return 'border border-red-200 bg-red-50 text-red-700'
+  return 'border border-amber-200 bg-amber-50 text-amber-800'
+}
+
+function tonoCriterio(estado: EstadoCriterio) {
+  if (estado === 'OK') return 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+  if (estado === 'ALERTA') return 'border border-amber-200 bg-amber-50 text-amber-800'
+  return 'border border-slate-200 bg-slate-50 text-slate-600'
+}
+
+function etiquetaEstado(estado: EstadoCriterio) {
+  return estado === 'NO_VISIBLE' ? 'NO VISIBLE' : estado
+}
 
 function formato(valor: number) {
   return new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 }).format(valor)
@@ -241,6 +260,11 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         </button>
       </div>
     </header>
+
+    <p v-if="!sinAndamio && cubicacion.encuadreCortado" class="break-inside-avoid rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
+      <span class="font-semibold">Foto con encuadre parcial:</span>
+      {{ notaEncuadre }}. Ajusta los vanos manualmente si falta contabilizar tramos fuera de cuadro.
+    </p>
 
     <p v-if="sinAndamio" class="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-slate-700">
       No se detectó un andamio en la imagen. Se muestra únicamente el análisis visual descriptivo.
@@ -459,6 +483,58 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
           <span>{{ observacion }}</span>
         </li>
       </ul>
+    </section>
+
+    <section v-if="!sinAndamio" class="break-inside-avoid rounded-2xl border border-slate-200 bg-white p-4" aria-label="Pre-certificación visual">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Pre-certificación visual
+          </h3>
+          <p class="mt-1 text-sm leading-6 text-slate-800">
+            {{ evaluacion.resumenVeredicto }}
+          </p>
+        </div>
+        <div class="text-right">
+          <span :class="['inline-flex rounded-full px-2.5 py-1 text-xs font-bold', tonoVeredicto(evaluacion.veredicto)]" style="print-color-adjust: exact; -webkit-print-color-adjust: exact">
+            {{ etiquetaVeredicto(evaluacion.veredicto) }}
+          </span>
+          <p class="mt-1 text-sm font-bold tabular-nums text-slate-900">
+            {{ evaluacion.puntajeConstructivo }}/100
+          </p>
+        </div>
+      </div>
+      <div v-if="evaluacion.piezasFaltantesDetectadas.length" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+        <p class="text-sm font-semibold text-slate-900">
+          Piezas faltantes respecto al estándar
+        </p>
+        <p class="mt-1 text-xs leading-5 text-slate-600">
+          El despiece de abajo muestra las piezas completas que exige el estándar. Esta alerta indica lo que falta en terreno.
+        </p>
+        <ul class="mt-2 space-y-1 text-sm leading-6 text-slate-800">
+          <li v-for="pieza in evaluacion.piezasFaltantesDetectadas" :key="pieza">
+            {{ pieza }}
+          </li>
+        </ul>
+      </div>
+      <ul class="mt-3 space-y-2">
+        <li v-for="criterio in evaluacion.criterios" :key="criterio.id" class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-slate-900">
+              {{ criterio.titulo }}
+            </p>
+            <p class="text-xs leading-5 text-slate-600">
+              {{ criterio.detalle }}
+            </p>
+          </div>
+          <span :class="['shrink-0 rounded-full px-2 py-1 text-[11px] font-bold', tonoCriterio(criterio.estado)]" style="print-color-adjust: exact; -webkit-print-color-adjust: exact">
+            {{ etiquetaEstado(criterio.estado) }}
+          </span>
+        </li>
+      </ul>
+      <p class="mt-3 text-xs leading-5 text-slate-500">
+        Referencia visual NCh 2501 / NCh 998. No reemplaza una inspección certificada.
+      </p>
     </section>
 
     <section v-if="!sinAndamio">

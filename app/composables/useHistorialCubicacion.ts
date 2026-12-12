@@ -1,5 +1,6 @@
 import type { Cubicacion, ModoTarifa } from '#shared/types/cubicacion'
 import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
+import { normalizarEvaluacion } from '#shared/utils/evaluacionNormativa'
 
 export const CLAVE_HISTORIAL = 'cubicador-andamios:historial-v4'
 export const AVISO_HISTORIAL_LLENO = 'El historial de este dispositivo está lleno. Borra inspecciones antiguas para seguir guardando.'
@@ -163,6 +164,9 @@ function fichaIncompleta(item: Cubicacion): boolean {
     || !('costoClp' in item)
     || !('diasArriendo' in item)
     || !('tarifaClp' in item)
+    || typeof item.encuadreCortado !== 'boolean'
+    || typeof item.notaEncuadre !== 'string'
+    || !item.evaluacionNormativa
 }
 
 function normalizarFicha(item: Cubicacion): Cubicacion {
@@ -197,6 +201,9 @@ function normalizarFicha(item: Cubicacion): Cubicacion {
     modoTarifa: modo,
     despiece,
     supuestos: Array.isArray(item.supuestos) ? item.supuestos : [],
+    encuadreCortado: item.encuadreCortado === true,
+    notaEncuadre: typeof item.notaEncuadre === 'string' ? item.notaEncuadre : '',
+    evaluacionNormativa: normalizarEvaluacion(item.evaluacionNormativa),
   }
 }
 

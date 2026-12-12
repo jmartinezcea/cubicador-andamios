@@ -1,5 +1,6 @@
 import type { ConteoVisual, Cubicacion, LineaDespiece, TipoPieza } from '../../shared/types/cubicacion.ts'
 import { horasHombreReferenciales } from '../../shared/utils/despieceDeterminista.ts'
+import { evaluacionPorDefecto } from '../../shared/utils/evaluacionNormativa.ts'
 import {
   certezaDeterminista,
   costoArriendoClp,
@@ -25,7 +26,7 @@ function conPeso(cubicacion: Omit<Cubicacion, 'pesoTotalKg'>): Cubicacion {
   return { ...cubicacion, pesoTotalKg: pesoTotalKg(cubicacion.despiece) }
 }
 
-function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' | 'hhDesarme' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal' | 'largoMedidoM' | 'altoMedidoM' | 'modulacionFijada' | 'referenciaVisual'> & { conteo: ConteoVisual }): Cubicacion {
+function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' | 'hhDesarme' | 'dimensionesEstimadas' | 'certezaPorcentaje' | 'margenErrorPorcentaje' | 'motivoCerteza' | 'volumenNetoM3' | 'superficiePlataformasM2' | 'costoClp' | 'imagenPrincipal' | 'largoMedidoM' | 'altoMedidoM' | 'modulacionFijada' | 'referenciaVisual' | 'encuadreCortado' | 'notaEncuadre' | 'evaluacionNormativa'> & { conteo: ConteoVisual }): Cubicacion {
   const metricas = metricasDesdeConteo(base.conteo)
   const horas = horasHombreReferenciales(metricas.volumenNetoM3, base.conteo.nivelesEstructura)
   const certezaPorcentaje = certezaDeterminista(false, base.conteo.baseObstruida)
@@ -58,6 +59,9 @@ function cerrar(base: Omit<Cubicacion, 'esAndamio' | 'pesoTotalKg' | 'hhArmado' 
     }),
     esAndamio: true,
     imagenPrincipal: null,
+    encuadreCortado: false,
+    notaEncuadre: '',
+    evaluacionNormativa: evaluacionPorDefecto(),
   })
 }
 

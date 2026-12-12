@@ -156,6 +156,9 @@ if (solicitudOk.ok) {
     igual('superficie calculada', normalizada.valor.superficiePlataformasM2, 13.4)
     igual('costo reescrito', normalizada.valor.costoClp, Math.round(26.8 * 10 * 800))
     igual('es andamio', normalizada.valor.esAndamio, true)
+    igual('encuadre completo por defecto', normalizada.valor.encuadreCortado, false)
+    igual('veredicto por defecto', normalizada.valor.evaluacionNormativa.veredicto, 'CON_OBSERVACIONES')
+    igual('cinco criterios por defecto', normalizada.valor.evaluacionNormativa.criterios.length, 5)
     igual('certeza de foto', normalizada.valor.certezaPorcentaje, 75)
     igual('margen de foto', normalizada.valor.margenErrorPorcentaje, 15)
     if (!normalizada.valor.supuestos.some(texto => texto.includes('2,57'))) {
@@ -181,6 +184,33 @@ if (solicitudOk.ok) {
     const husillos = conRosetas.valor.despiece.find(linea => linea.tipo === 'Husillos con placa base')
     const collarines = conRosetas.valor.despiece.find(linea => linea.tipo === 'Collarines de arranque')
     igual('collarín por husillo', collarines?.cantidad, husillos?.cantidad)
+  }
+
+  const conEvaluacion = normalizarRespuestaModelo(respuestaBase({
+    encuadreCortado: true,
+    notaEncuadre: 'El extremo derecho del andamio queda fuera de cuadro',
+    evaluacionNormativa: {
+      veredicto: 'NO_CUMPLE',
+      puntajeConstructivo: 40,
+      resumenVeredicto: 'Falta arriostramiento en el segundo nivel.',
+      piezasFaltantesDetectadas: ['Falta diagonal de arriostramiento en nivel 2'],
+      criterios: [
+        { id: 'base', estado: 'OK', detalle: 'Husillos visibles.' },
+        { id: 'arriostramiento', estado: 'ALERTA', detalle: 'Falta una diagonal.' },
+        { id: 'plataformas', estado: 'OK', detalle: 'Bandejas completas.' },
+        { id: 'proteccion', estado: 'ALERTA', detalle: 'Sin rodapié en un tramo.' },
+        { id: 'acceso', estado: 'NO_VISIBLE', detalle: 'No se distingue la tarjeta.' },
+      ],
+    },
+  }), solicitudOk.valor)
+  if (!conEvaluacion.ok) fallos.push(`evaluación normativa: ${conEvaluacion.error}`)
+  else {
+    igual('encuadre cortado', conEvaluacion.valor.encuadreCortado, true)
+    igual('nota de encuadre', conEvaluacion.valor.notaEncuadre, 'El extremo derecho del andamio queda fuera de cuadro')
+    igual('veredicto no cumple', conEvaluacion.valor.evaluacionNormativa.veredicto, 'NO_CUMPLE')
+    igual('puntaje constructivo', conEvaluacion.valor.evaluacionNormativa.puntajeConstructivo, 40)
+    igual('pieza faltante', conEvaluacion.valor.evaluacionNormativa.piezasFaltantesDetectadas[0], 'Falta diagonal de arriostramiento en nivel 2')
+    igual('criterio de arriostramiento', conEvaluacion.valor.evaluacionNormativa.criterios[1]?.estado, 'ALERTA')
   }
 
   const obstruida = normalizarRespuestaModelo(respuestaBase({ baseObstruida: true }), solicitudOk.valor)
