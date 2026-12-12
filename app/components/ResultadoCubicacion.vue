@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ALTO_NIVEL_M, ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type LineaDespiece, type LongitudVanoM } from '#shared/types/cubicacion'
-import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
+import { generarDespieceDeterminista, horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
 import { descargarCsv, textoCotasMedidas, textoOrigenModulacion, textoReferenciaVisual } from '../utils/exportarCsv'
 import { SUPUESTO_SIN_TARIFA } from '#shared/utils/validarCubicacion'
 
-const props = defineProps<{ cubicacion: Cubicacion }>()
+const props = defineProps<{ cubicacion: Cubicacion, imagenHistorial?: boolean }>()
 const emit = defineEmits<{
   actualizar: [cubicacion: Cubicacion]
   limpiar: []
@@ -29,11 +29,27 @@ const fierro = computed(() => volumenesFierro(
 ))
 
 const sinAndamio = computed(() => props.cubicacion.esAndamio === false || props.cubicacion.despiece.length === 0)
-const hayCotaMedida = computed(() => props.cubicacion.largoMedidoM != null || props.cubicacion.altoMedidoM != null)
-const cotaDiverge = computed(() => {
-  const largoNominal = props.cubicacion.conteo.vanosLargo * props.cubicacion.conteo.longitudVanoM
-  const altoNominal = props.cubicacion.conteo.nivelesEstructura * ALTO_NIVEL_M
-  return diverge(props.cubicacion.largoMedidoM, largoNominal) || diverge(props.cubicacion.altoMedidoM, altoNominal)
+const largoMedido = computed(() => props.cubicacion.largoMedidoM ?? null)
+const altoMedido = computed(() => props.cubicacion.altoMedidoM ?? null)
+const hayCotaMedida = computed(() => largoMedido.value != null || altoMedido.value != null)
+const divergeLargo = computed(() => diverge(largoMedido.value, props.cubicacion.conteo.vanosLargo * props.cubicacion.conteo.longitudVanoM))
+const divergeAlto = computed(() => diverge(altoMedido.value, props.cubicacion.conteo.nivelesEstructura * ALTO_NIVEL_M))
+const cotaDiverge = computed(() => divergeLargo.value || divergeAlto.value)
+const notaEjeFijo = computed(() => {
+  const largo = largoMedido.value != null
+  const alto = altoMedido.value != null
+  const eje = largo && alto ? 'Largo y alto medidos fijos' : largo ? 'Largo medido fijo' : 'Alto medido fijo'
+  return `${eje}. Los vanos de ancho siempre actualizan el volumen y el despiece.`
+})
+const referenciaDesvio = computed(() => {
+  if (divergeLargo.value && divergeAlto.value) return 'vanos × módulo y de niveles × 2 m'
+  if (divergeAlto.value) return 'niveles × 2 m'
+  return 'vanos × módulo'
+})
+const avisoRecalculo = ref(false)
+
+watch(() => props.cubicacion.id, () => {
+  avisoRecalculo.value = false
 })
 const origenModulacion = computed(() => textoOrigenModulacion(props.cubicacion))
 const referenciaVisualTexto = computed(() => textoReferenciaVisual(props.cubicacion))
@@ -91,6 +107,7 @@ function imprimir() {
 
 function aplicarCantidad(linea: LineaDespiece, cantidad: number) {
   if (!cantidadValida(cantidad)) return
+  avisoRecalculo.value = false
   const despiece = props.cubicacion.despiece.map(item => item.id === linea.id
     ? { ...item, cantidad, pesoTotalKg: pesoLineaKg(cantidad, item.pesoUnitarioKg) }
     : item)
@@ -129,7 +146,18 @@ function alCambiarLargo(evento: Event) {
   if (largo != null) fijarModulo({ longitudVanoM: largo as LongitudVanoM })
 }
 
+function despieceAlterado() {
+  const esperado = generarDespieceDeterminista(props.cubicacion.conteo)
+  const actual = props.cubicacion.despiece
+  if (actual.length !== esperado.length) return true
+  return actual.some((linea) => {
+    const base = esperado.find(item => item.id === linea.id)
+    return !base || base.cantidad !== linea.cantidad
+  })
+}
+
 function ajustarConteo(clave: 'vanosLargo' | 'vanosAncho' | 'nivelesEstructura' | 'nivelesTrabajo', delta: number) {
+  const editado = despieceAlterado()
   const conteo: ConteoVisual = { ...props.cubicacion.conteo }
   if (clave === 'vanosLargo') conteo.vanosLargo = acotar(conteo.vanosLargo + delta, 1, MAX_VANOS_LARGO)
   if (clave === 'vanosAncho') conteo.vanosAncho = acotar(conteo.vanosAncho + delta, 1, MAX_VANOS_ANCHO)
@@ -141,6 +169,7 @@ function ajustarConteo(clave: 'vanosLargo' | 'vanosAncho' | 'nivelesEstructura' 
     conteo.nivelesTrabajo = acotar(conteo.nivelesTrabajo + delta, 0, Math.max(0, conteo.nivelesEstructura - 1))
   }
   emit('actualizar', cubicacionConConteo(props.cubicacion, conteo))
+  if (editado) avisoRecalculo.value = true
 }
 
 function acotar(valor: number, minimo: number, maximo: number) {
@@ -271,10 +300,10 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
 
     <div v-if="!sinAndamio && hayCotaMedida" class="space-y-2">
       <p class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
-        Volumen calculado usando cota real medida en terreno (se conserva al ajustar vanos)
+        {{ notaEjeFijo }}
       </p>
       <p v-if="cotaDiverge" class="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-slate-700">
-        La cota medida difiere más de un 15 % de vanos × módulo. Revisa si falta ajustar el conteo de vanos o niveles para que el despiece coincida con la medida real.
+        La cota medida difiere más de un 15 % de {{ referenciaDesvio }}. Revisa si falta ajustar el conteo de vanos o niveles para que el despiece coincida con la medida real.
       </p>
     </div>
 
@@ -348,6 +377,9 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
             </span>
           </li>
         </ul>
+        <p v-if="avisoRecalculo" class="mt-3 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm leading-5 text-slate-700">
+          El despiece se recalculó según la nueva modulación.
+        </p>
       </div>
     </details>
 
@@ -355,7 +387,10 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
       <figure v-if="cubicacion.imagenPrincipal" class="foto-informe overflow-hidden rounded-2xl border border-slate-200 bg-slate-50" :class="sinAndamio ? 'md:col-span-2' : ''">
         <img :src="cubicacion.imagenPrincipal" alt="Foto principal de la inspección" class="mx-auto max-h-[210px] w-full object-contain print:max-h-64">
         <figcaption class="px-3 py-2 text-xs font-medium text-slate-500">
-          Foto principal de terreno
+          <p>Foto principal de terreno</p>
+          <p v-if="imagenHistorial" class="mt-0.5 font-normal text-slate-500">
+            Imagen de referencia (historial)
+          </p>
         </figcaption>
       </figure>
       <EsquemaAndamioSvg

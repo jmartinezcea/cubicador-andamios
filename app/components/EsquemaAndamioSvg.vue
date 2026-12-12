@@ -25,13 +25,20 @@ const altoTotal = computed(() => props.altoTotalM ?? props.nivelesEstructura * A
 const vanosProfundidad = computed(() => Math.max(1, Math.min(8, Math.floor(props.vanosAncho) || 1)))
 const profundidadM = computed(() => vanosProfundidad.value * props.anchoVanoM)
 const anchoPerfil = computed(() => Math.min(72, Math.max(18, profundidadM.value * CELDA)))
-const margen = { izq: 68, sup: 8, inf: 28 }
 const anchoGrilla = computed(() => vanos.value * CELDA)
 const altoGrilla = computed(() => niveles.value * CELDA)
-const xPerfil = computed(() => margen.izq + anchoGrilla.value + 96)
-const anchoSvg = computed(() => xPerfil.value + anchoPerfil.value + 156)
+const margen = computed(() => {
+  const mitadLargo = 48
+  return {
+    izq: Math.max(4, Math.ceil(mitadLargo - anchoGrilla.value / 2)),
+    sup: 4,
+    inf: 26,
+  }
+})
+const xPerfil = computed(() => margen.value.izq + anchoGrilla.value + 84)
+const anchoSvg = computed(() => xPerfil.value + anchoPerfil.value + 78)
 const viewBox = computed(() => {
-  const alto = margen.sup + altoGrilla.value + margen.inf
+  const alto = margen.value.sup + altoGrilla.value + margen.value.inf
   return `0 0 ${anchoSvg.value} ${alto}`
 })
 
@@ -46,7 +53,7 @@ function metros(valor: number) {
 </script>
 
 <template>
-  <section class="esquema-referencial h-full rounded-2xl border border-slate-200 bg-white p-3" aria-label="Esquema referencial del conteo">
+  <section class="esquema-referencial h-full min-w-0 w-full rounded-2xl border border-slate-200 bg-white p-3" aria-label="Esquema referencial del conteo">
     <h3 class="text-sm font-bold text-slate-900">
       Esquema referencial del conteo
     </h3>
@@ -54,7 +61,7 @@ function metros(valor: number) {
       Alzado frontal. Las cotas usan el conteo y, si las hay, las medidas de terreno.
     </p>
     <svg
-      class="mx-auto mt-2 h-auto max-h-[210px] w-auto print:max-h-[380px]"
+      class="mt-2 block h-auto max-h-[210px] w-full max-w-full print:max-h-[380px]"
       :viewBox="viewBox"
       role="img"
       :aria-label="`Alzado de ${vanosLargo} vanos y ${nivelesEstructura} niveles`"
@@ -112,8 +119,9 @@ function metros(valor: number) {
         stroke="#2563eb"
       />
       <text
-        :x="margen.izq + anchoGrilla + 22"
+        :x="xPerfil - 8"
         :y="margen.sup + altoGrilla / 2"
+        text-anchor="end"
         fill="#1e293b"
         font-size="10"
       >
@@ -133,20 +141,12 @@ function metros(valor: number) {
         />
       </g>
       <text
-        :x="xPerfil + anchoPerfil + 8"
-        :y="margen.sup + altoGrilla / 2 - 4"
+        :x="xPerfil + anchoPerfil + 6"
+        :y="margen.sup + altoGrilla / 2"
         fill="#1e293b"
         font-size="10"
       >
-        Profundidad total
-      </text>
-      <text
-        :x="xPerfil + anchoPerfil + 8"
-        :y="margen.sup + altoGrilla / 2 + 10"
-        fill="#1e293b"
-        font-size="10"
-      >
-        {{ vanosProfundidad }} × {{ metros(anchoVanoM) }} m = {{ metros(profundidadM) }} m
+        Prof. {{ metros(profundidadM) }} m
       </text>
     </svg>
     <p class="mt-1 text-xs text-slate-700">

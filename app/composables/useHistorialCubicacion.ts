@@ -1,4 +1,5 @@
-import type { Cubicacion } from '#shared/types/cubicacion'
+import type { Cubicacion, ModoTarifa } from '#shared/types/cubicacion'
+import { horasHombreReferenciales } from '#shared/utils/despieceDeterminista'
 
 export const CLAVE_HISTORIAL = 'cubicador-andamios:historial-v4'
 export const AVISO_HISTORIAL_LLENO = 'El historial de este dispositivo está lleno. Borra inspecciones antiguas para seguir guardando.'
@@ -44,9 +45,11 @@ export function useHistorialCubicacion() {
         lista = []
       }
     }
-    const reales = lista.filter(item => !IDS_DEMO.has(item.id))
+    const filtradas = lista.filter(item => !IDS_DEMO.has(item.id))
+    const reales = filtradas.map(normalizarFicha)
     const hayPesadas = reales.some(item => (item.imagenPrincipal?.length ?? 0) > TOPE_MINIATURA)
-    if (hayPesadas || reales.length !== lista.length) {
+    const hayAusentes = filtradas.some(fichaIncompleta)
+    if (hayPesadas || hayAusentes || reales.length !== lista.length) {
       const sinPeso = reales.map(item => ({
         ...item,
         imagenPrincipal: item.imagenPrincipal && item.imagenPrincipal.length <= TOPE_MINIATURA ? item.imagenPrincipal : null,
@@ -131,6 +134,69 @@ export function useHistorialCubicacion() {
     vaciarDispositivo,
     olvidarFotos,
     cerrar,
+  }
+}
+
+function textoGuardado(valor: unknown): string {
+  return typeof valor === 'string' ? valor : ''
+}
+
+function numeroONulo(valor: unknown): number | null {
+  return typeof valor === 'number' && Number.isFinite(valor) ? valor : null
+}
+
+function fichaIncompleta(item: Cubicacion): boolean {
+  const modo = item.modoTarifa
+  return typeof item.areaSector !== 'string'
+    || typeof item.tarjetaAndamio !== 'string'
+    || typeof item.contratista !== 'string'
+    || typeof item.esAndamio !== 'boolean'
+    || !('largoMedidoM' in item)
+    || (item.largoMedidoM != null && typeof item.largoMedidoM !== 'number')
+    || !('altoMedidoM' in item)
+    || (item.altoMedidoM != null && typeof item.altoMedidoM !== 'number')
+    || typeof item.modulacionFijada !== 'boolean'
+    || typeof item.referenciaVisual !== 'boolean'
+    || typeof item.hhArmado !== 'number'
+    || typeof item.hhDesarme !== 'number'
+    || (modo !== 'por m³/día' && modo !== 'por día')
+    || !('costoClp' in item)
+    || !('diasArriendo' in item)
+    || !('tarifaClp' in item)
+}
+
+function normalizarFicha(item: Cubicacion): Cubicacion {
+  const despiece = Array.isArray(item.despiece) ? item.despiece : []
+  const modo: ModoTarifa = item.modoTarifa === 'por día' ? 'por día' : 'por m³/día'
+  let hhArmado = item.hhArmado
+  let hhDesarme = item.hhDesarme
+  if (typeof hhArmado !== 'number' || !Number.isFinite(hhArmado) || typeof hhDesarme !== 'number' || !Number.isFinite(hhDesarme)) {
+    const horas = item.conteo
+      ? horasHombreReferenciales(numeroONulo(item.volumenNetoM3) ?? 0, item.conteo.nivelesEstructura || 0)
+      : { armado: 0, desarme: 0 }
+    if (typeof hhArmado !== 'number' || !Number.isFinite(hhArmado)) hhArmado = horas.armado
+    if (typeof hhDesarme !== 'number' || !Number.isFinite(hhDesarme)) hhDesarme = horas.desarme
+  }
+  return {
+    ...item,
+    areaSector: textoGuardado(item.areaSector),
+    tarjetaAndamio: textoGuardado(item.tarjetaAndamio),
+    contratista: textoGuardado(item.contratista),
+    esAndamio: typeof item.esAndamio === 'boolean' ? item.esAndamio : despiece.length > 0,
+    comoFunciona: Array.isArray(item.comoFunciona) ? item.comoFunciona : [],
+    observacionesTerreno: Array.isArray(item.observacionesTerreno) ? item.observacionesTerreno : [],
+    largoMedidoM: numeroONulo(item.largoMedidoM),
+    altoMedidoM: numeroONulo(item.altoMedidoM),
+    modulacionFijada: item.modulacionFijada === true,
+    referenciaVisual: item.referenciaVisual === true,
+    hhArmado,
+    hhDesarme,
+    costoClp: numeroONulo(item.costoClp),
+    diasArriendo: numeroONulo(item.diasArriendo),
+    tarifaClp: numeroONulo(item.tarifaClp),
+    modoTarifa: modo,
+    despiece,
+    supuestos: Array.isArray(item.supuestos) ? item.supuestos : [],
   }
 }
 

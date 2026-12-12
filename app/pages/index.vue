@@ -345,7 +345,7 @@ function exportarConsolidado() {
         aria-label="Resultado de cubicación"
         class="relative mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg shadow-slate-200/40 sm:p-6"
       >
-        <ResultadoCubicacion :cubicacion="visible" @actualizar="alActualizar" @limpiar="limpiarInspeccion" />
+        <ResultadoCubicacion :cubicacion="visible" :imagen-historial="fotoCompleta?.id !== visible?.id" @actualizar="alActualizar" @limpiar="limpiarInspeccion" />
       </section>
     </main>
 
