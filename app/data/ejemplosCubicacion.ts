@@ -61,7 +61,10 @@ export function ejemplosCubicacion(): Cubicacion[] {
   return [
     cerrar({
       id: 'ejemplo-caldera',
-      identificador: 'Caldera Recuperadora - Nivel 3',
+      identificador: 'Sector norte · AND-101',
+      areaSector: 'Sector norte',
+      tarjetaAndamio: 'AND-101',
+      contratista: 'Contratista de andamios',
       sistema: 'Multidireccional (Layher/Peri)',
       modelo: 'deepseek/deepseek-v4.1-flash',
       resumenEstructura: 'Andamio multidireccional de dos vanos frente a la caldera.\nVanos de 3,07 m, ancho de 1,09 m y dos niveles de 2,00 m.',
@@ -104,7 +107,10 @@ export function ejemplosCubicacion(): Cubicacion[] {
     }),
     cerrar({
       id: 'ejemplo-evaporadores',
-      identificador: 'Evaporadores - Frente norte',
+      identificador: 'Frente de faena · AND-202',
+      areaSector: 'Frente de faena',
+      tarjetaAndamio: 'AND-202',
+      contratista: 'Contratista de andamios',
       sistema: 'Fachada',
       modelo: 'deepseek/deepseek-v4.1-flash',
       resumenEstructura: 'Andamio de fachada en el frente norte de los evaporadores.\nTres vanos de 2,57 m, ancho de 0,73 m y tres niveles de 2,00 m.',

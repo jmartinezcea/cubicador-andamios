@@ -68,6 +68,9 @@ export interface ImagenSolicitud {
 
 export interface SolicitudCubicacion {
   identificador: string
+  areaSector: string
+  tarjetaAndamio: string
+  contratista: string
   sistema: SistemaAndamio
   largoM: number | null
   anchoM: number | null
@@ -118,6 +121,9 @@ export interface DimensionesEstimadas {
 export interface Cubicacion {
   id: string
   identificador: string
+  areaSector: string
+  tarjetaAndamio: string
+  contratista: string
   sistema: SistemaAndamio
   modelo: string
   esAndamio: boolean

@@ -39,7 +39,7 @@ El despiece solo puede usar estos "tipo": "Pies derechos", "Largueros", "Travesa
 El resto del JSON es breve:
 - "resumenEstructura": 2 líneas con el tipo de andamio y los módulos contados.
 - "comoFunciona": exactamente 3 puntos cortos, en este orden: apoyo y descarga de carga en la base; arriostramiento y rigidez; accesos y plataformas.
-- "observacionesTerreno": máximo 3 puntos sobre apoyo o interferencias visibles. Sin relleno de EPP. Arreglo vacío si no hay nada visible.
+- "observacionesTerreno": hasta 6 puntos. Si hay andamio, escribe una nota por cada verificación visual de la NCh 2501 y la NCh 998, diciendo si se ve, no se ve o no se distingue en la foto: 1) rodapiés perimetrales y doble baranda en los niveles de trabajo; 2) escalerilla de acceso integrada o segura; 3) apoyo en base con husillos y placa base o tablones de reparto, y si se distingue una tarjeta de autorización de uso (verde o roja) en el acceso. Después, hasta 3 interferencias visibles (cañerías, desniveles, obstáculos). No inventes lo que la foto no muestra. Sin relleno de EPP.
 - No calcules el costo ni los pesos totales de línea: el servidor los reescribe.
 
 Forma del JSON:
@@ -64,7 +64,10 @@ export function textoSolicitud(solicitud: SolicitudCubicacion): string {
     ? 'no informado'
     : `${valor} ${unidad} (cota manual: elige el módulo estándar más cercano)`
   return [
-    `Ubicación / TAG: ${solicitud.identificador}`,
+    `Inspección: ${solicitud.identificador}`,
+    `Área / Sector: ${solicitud.areaSector || 'no informado'}`,
+    `TAG o N° tarjeta de andamio: ${solicitud.tarjetaAndamio || 'no informado'}`,
+    `Empresa / Contratista: ${solicitud.contratista || 'no informado'}`,
     `Sistema: ${solicitud.sistema}`,
     `Largo: ${dato(solicitud.largoM, 'm')}`,
     `Ancho: ${dato(solicitud.anchoM, 'm')}`,

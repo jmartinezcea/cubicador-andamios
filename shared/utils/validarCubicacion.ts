@@ -45,8 +45,14 @@ export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacio
   if (!esObjeto(entrada)) return fallo('La solicitud no es válida.')
 
   const identificadorTexto = typeof entrada.identificador === 'string' ? entrada.identificador.trim() : ''
-  if ([...identificadorTexto].length > MAX_IDENTIFICADOR) return fallo('La ubicación o TAG supera 120 caracteres.')
+  if ([...identificadorTexto].length > MAX_IDENTIFICADOR) return fallo('El nombre de la inspección supera 120 caracteres.')
   const identificador = identificadorTexto || IDENTIFICADOR_POR_DEFECTO
+  const areaSector = textoCorto(entrada.areaSector, 'El área o sector')
+  if (!areaSector.ok) return areaSector
+  const tarjetaAndamio = textoCorto(entrada.tarjetaAndamio, 'El TAG o número de tarjeta')
+  if (!tarjetaAndamio.ok) return tarjetaAndamio
+  const contratista = textoCorto(entrada.contratista, 'La empresa o contratista')
+  if (!contratista.ok) return contratista
 
   if (!esSistema(entrada.sistema)) return fallo('El sistema está pendiente.')
 
@@ -87,6 +93,9 @@ export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacio
     ok: true,
     valor: {
       identificador,
+      areaSector: areaSector.valor,
+      tarjetaAndamio: tarjetaAndamio.valor,
+      contratista: contratista.valor,
       sistema: entrada.sistema,
       largoM: largoM.valor,
       anchoM: anchoM.valor,
@@ -114,7 +123,7 @@ export function normalizarRespuestaModelo(
 
   const comoFunciona = leerTextos(entrada.comoFunciona, 'El funcionamiento', 3, 3)
   if (!comoFunciona.ok) return comoFunciona
-  const observacionesTerreno = leerTextos(entrada.observacionesTerreno, 'Las observaciones', 0, 3)
+  const observacionesTerreno = leerTextos(entrada.observacionesTerreno, 'Las observaciones', 0, 6)
   if (!observacionesTerreno.ok) return observacionesTerreno
 
   const conteo = leerConteo(entrada)
@@ -165,6 +174,9 @@ export function normalizarRespuestaModelo(
     valor: {
       id: typeof entrada.id === 'string' && entrada.id.trim() ? entrada.id.trim() : crypto.randomUUID(),
       identificador: solicitud.identificador,
+      areaSector: solicitud.areaSector,
+      tarjetaAndamio: solicitud.tarjetaAndamio,
+      contratista: solicitud.contratista,
       sistema: solicitud.sistema,
       modelo: solicitud.modelo,
       esAndamio: true,
@@ -217,6 +229,9 @@ function cubicacionSinAndamio(
     valor: {
       id: typeof entrada.id === 'string' && entrada.id.trim() ? entrada.id.trim() : crypto.randomUUID(),
       identificador: solicitud.identificador,
+      areaSector: solicitud.areaSector,
+      tarjetaAndamio: solicitud.tarjetaAndamio,
+      contratista: solicitud.contratista,
       sistema: solicitud.sistema,
       modelo: solicitud.modelo,
       esAndamio: false,
@@ -349,6 +364,12 @@ function validarImagen(entrada: unknown): Resultado<ImagenSolicitud> {
     return fallo('No se aceptan direcciones remotas de imagen.')
   }
   return { ok: true, valor: { mimeType, dataUrl: entrada.dataUrl.trim() } }
+}
+
+function textoCorto(valor: unknown, nombre: string): Resultado<string> {
+  const texto = typeof valor === 'string' ? valor.trim() : ''
+  if ([...texto].length > MAX_IDENTIFICADOR) return fallo(`${nombre} supera 120 caracteres.`)
+  return { ok: true, valor: texto }
 }
 
 function numeroOpcional(valor: unknown, nombre: string): Resultado<number | null> {

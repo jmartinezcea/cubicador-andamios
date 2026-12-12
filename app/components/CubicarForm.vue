@@ -24,7 +24,9 @@ interface ImagenLista {
 const sistemaInicial: SistemaAndamio = 'Multidireccional (Layher/Peri)'
 const modoInicial: ModoTarifa = 'por m³/día'
 
-const identificador = ref('')
+const areaSector = ref('')
+const tarjetaAndamio = ref('')
+const contratista = ref('')
 const sistema = ref<SistemaAndamio>(sistemaInicial)
 const largoM = ref('')
 const anchoM = ref('')
@@ -45,7 +47,9 @@ const opcionales = ref<HTMLDetailsElement | null>(null)
 const campo = 'mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3 text-base text-slate-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-blue-600'
 
 const sucio = computed(() => imagenes.value.length > 0
-  || identificador.value.trim() !== ''
+  || areaSector.value.trim() !== ''
+  || tarjetaAndamio.value.trim() !== ''
+  || contratista.value.trim() !== ''
   || notas.value.trim() !== ''
   || largoM.value !== ''
   || anchoM.value !== ''
@@ -65,7 +69,9 @@ function limpiarErrores() {
 }
 
 function reiniciar() {
-  identificador.value = ''
+  areaSector.value = ''
+  tarjetaAndamio.value = ''
+  contratista.value = ''
   sistema.value = sistemaInicial
   largoM.value = ''
   anchoM.value = ''
@@ -158,8 +164,12 @@ function enviar() {
     return
   }
 
+  const titulo = [areaSector.value.trim(), tarjetaAndamio.value.trim()].filter(Boolean).join(' · ')
   emit('enviar', {
-    identificador: identificador.value.trim() || identificadorAutomatico(),
+    identificador: [...(titulo || identificadorAutomatico())].slice(0, 120).join(''),
+    areaSector: areaSector.value.trim(),
+    tarjetaAndamio: tarjetaAndamio.value.trim(),
+    contratista: contratista.value.trim(),
     sistema: sistema.value,
     largoM: largos ?? null,
     anchoM: anchos ?? null,
@@ -298,24 +308,46 @@ function enviar() {
 
     <details ref="opcionales" class="group rounded-2xl border border-slate-200 bg-white">
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
-        <span>Datos opcionales (TAG, notas y medidas)</span>
+        <span>Datos opcionales (área, tarjeta, contratista y medidas)</span>
         <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
         </svg>
       </summary>
       <div class="space-y-3 border-t border-slate-200 px-4 py-4">
         <p class="text-xs leading-5 text-slate-500">
-          Si las conoces, mejoran la certeza. Si no escribes un TAG, la inspección queda con la fecha y la hora.
+          Las cotas, si las conoces, mejoran la certeza. Área, tarjeta y contratista quedan en la ficha y en el CSV. Si no indicas área ni tarjeta, la inspección queda con la fecha y la hora.
         </p>
         <div>
-          <label class="block text-sm font-semibold text-slate-700" for="identificador">Ubicación / TAG</label>
+          <label class="block text-sm font-semibold text-slate-700" for="area-sector">Área / Sector</label>
           <input
-            id="identificador"
-            v-model="identificador"
+            id="area-sector"
+            v-model="areaSector"
             maxlength="120"
             autocomplete="off"
             :class="campo"
-            placeholder="Caldera Recuperadora - Nivel 3"
+            placeholder="Ej. Caldera / Sector Norte"
+          >
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700" for="tarjeta-andamio">TAG o N° Tarjeta Andamio</label>
+          <input
+            id="tarjeta-andamio"
+            v-model="tarjetaAndamio"
+            maxlength="120"
+            autocomplete="off"
+            :class="campo"
+            placeholder="Ej. AND-1042"
+          >
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700" for="contratista">Empresa / Contratista</label>
+          <input
+            id="contratista"
+            v-model="contratista"
+            maxlength="120"
+            autocomplete="off"
+            :class="campo"
+            placeholder="Ej. Contratista de andamios"
           >
         </div>
         <div>

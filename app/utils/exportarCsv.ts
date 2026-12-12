@@ -7,6 +7,9 @@ export function armarCsv(cubicacion: Cubicacion): string {
   const filas: string[][] = [
     ['Campo', 'Valor'],
     ['Identificador', cubicacion.identificador],
+    ['Area / Sector', cubicacion.areaSector ?? ''],
+    ['TAG o N° Tarjeta Andamio', cubicacion.tarjetaAndamio ?? ''],
+    ['Empresa / Contratista', cubicacion.contratista ?? ''],
     ['Sistema', cubicacion.sistema],
     ['Certeza %', numero(cubicacion.certezaPorcentaje)],
     ['Margen de error %', numero(cubicacion.margenErrorPorcentaje)],
@@ -52,7 +55,7 @@ export function descargarCsvConsolidado(inspecciones: Cubicacion[]) {
 
 export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
   const filas: string[][] = [
-    ['Inspeccion', 'Sistema', 'Volumen m3', 'Superficie m2', 'Peso kg', 'HH armado', 'HH desarme'],
+    ['Inspeccion', 'Area / Sector', 'TAG o N° Tarjeta Andamio', 'Empresa / Contratista', 'Sistema', 'Volumen m3', 'Superficie m2', 'Peso kg', 'HH armado', 'HH desarme'],
   ]
   let volumen = 0
   let superficie = 0
@@ -69,6 +72,9 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
     desarme += horas.desarme
     filas.push([
       item.identificador,
+      item.areaSector ?? '',
+      item.tarjetaAndamio ?? '',
+      item.contratista ?? '',
       item.sistema,
       numero(item.volumenNetoM3),
       numero(item.superficiePlataformasM2),
@@ -84,7 +90,7 @@ export function armarCsvConsolidado(inspecciones: Cubicacion[]): string {
       })
     }
   }
-  filas.push(['Total', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(armado)), numero(redondear(desarme))])
+  filas.push(['Total', '', '', '', '', numero(redondear(volumen)), numero(redondear(superficie)), numero(redondear(peso)), numero(redondear(armado)), numero(redondear(desarme))])
   filas.push([])
   filas.push(['Pieza', 'Cantidad', 'Peso total kg'])
   for (const [tipo, linea] of piezas) {

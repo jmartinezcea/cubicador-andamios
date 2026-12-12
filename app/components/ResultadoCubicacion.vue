@@ -136,6 +136,20 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
               {{ fecha }}
             </time>
           </div>
+          <dl class="mt-3 grid gap-2 sm:grid-cols-3">
+            <div>
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Área / Sector</dt>
+              <dd class="text-sm font-semibold text-slate-900">{{ cubicacion.areaSector || 'No informado' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">TAG o N° Tarjeta</dt>
+              <dd class="text-sm font-semibold text-slate-900">{{ cubicacion.tarjetaAndamio || 'No informado' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Empresa / Contratista</dt>
+              <dd class="text-sm font-semibold text-slate-900">{{ cubicacion.contratista || 'No informado' }}</dd>
+            </div>
+          </dl>
         </div>
       </div>
       <div class="acciones mt-4 flex flex-wrap gap-2 print:hidden">

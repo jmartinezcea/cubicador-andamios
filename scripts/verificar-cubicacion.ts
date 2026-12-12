@@ -66,7 +66,7 @@ const imagen = { mimeType: 'image/jpeg' as const, dataUrl: 'data:image/jpeg;base
 
 function solicitudBase(parcial: Record<string, unknown> = {}) {
   return {
-    identificador: 'Caldera Recuperadora - Nivel 3',
+    identificador: 'Sector norte',
     sistema: 'Multidireccional (Layher/Peri)',
     largoM: null,
     anchoM: null,
