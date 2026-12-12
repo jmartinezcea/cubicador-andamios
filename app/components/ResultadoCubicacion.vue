@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type LineaDespiece, type LongitudVanoM } from '#shared/types/cubicacion'
+import { ALTO_NIVEL_M, ANCHOS_VANO_M, LONGITUDES_VANO_M, type AnchoVanoM, type ConteoVisual, type Cubicacion, type LineaDespiece, type LongitudVanoM } from '#shared/types/cubicacion'
 import { horasHombreReferenciales, volumenesFierro } from '#shared/utils/despieceDeterminista'
 import { cantidadValida, pesoLineaKg, pesoTotalKg, rangoVolumenM3 } from '#shared/utils/metricasCubicacion'
 import { cubicacionConConteo } from '#shared/utils/recalcularCubicacion'
-import { descargarCsv } from '../utils/exportarCsv'
+import { descargarCsv, textoCotasMedidas, textoOrigenModulacion, textoReferenciaVisual } from '../utils/exportarCsv'
 import { SUPUESTO_SIN_TARIFA } from '#shared/utils/validarCubicacion'
 
 const props = defineProps<{ cubicacion: Cubicacion }>()
@@ -29,6 +29,20 @@ const fierro = computed(() => volumenesFierro(
 ))
 
 const sinAndamio = computed(() => props.cubicacion.esAndamio === false || props.cubicacion.despiece.length === 0)
+const hayCotaMedida = computed(() => props.cubicacion.largoMedidoM != null || props.cubicacion.altoMedidoM != null)
+const cotaDiverge = computed(() => {
+  const largoNominal = props.cubicacion.conteo.vanosLargo * props.cubicacion.conteo.longitudVanoM
+  const altoNominal = props.cubicacion.conteo.nivelesEstructura * ALTO_NIVEL_M
+  return diverge(props.cubicacion.largoMedidoM, largoNominal) || diverge(props.cubicacion.altoMedidoM, altoNominal)
+})
+const origenModulacion = computed(() => textoOrigenModulacion(props.cubicacion))
+const referenciaVisualTexto = computed(() => textoReferenciaVisual(props.cubicacion))
+const cotasMedidasTexto = computed(() => textoCotasMedidas(props.cubicacion))
+
+function diverge(medido: number | null | undefined, nominal: number) {
+  if (medido == null || nominal <= 0) return false
+  return Math.abs(medido - nominal) / nominal > 0.15
+}
 
 const supuestosVisibles = computed(() => {
   const tieneDias = props.cubicacion.diasArriendo != null
@@ -99,7 +113,8 @@ const conteoCampos = computed(() => [
 ])
 
 function fijarModulo(parcial: Partial<Pick<ConteoVisual, 'anchoVanoM' | 'longitudVanoM'>>) {
-  emit('actualizar', cubicacionConConteo(props.cubicacion, { ...props.cubicacion.conteo, ...parcial }))
+  const siguiente = cubicacionConConteo(props.cubicacion, { ...props.cubicacion.conteo, ...parcial })
+  emit('actualizar', { ...siguiente, modulacionFijada: true })
 }
 
 function alCambiarAncho(evento: Event) {
@@ -176,6 +191,13 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
               <dd class="text-sm font-semibold text-slate-900">{{ cubicacion.contratista || 'No informado' }}</dd>
             </div>
           </dl>
+          <p class="mt-3 text-xs leading-5 text-slate-600">
+            Origen de modulación: <span class="font-semibold text-slate-900">{{ origenModulacion }}</span>
+            · Referencia visual: <span class="font-semibold text-slate-900">{{ referenciaVisualTexto }}</span>
+            <template v-if="cotasMedidasTexto">
+              · Cotas medidas: <span class="font-semibold text-slate-900">{{ cotasMedidasTexto }}</span>
+            </template>
+          </p>
         </div>
       </div>
       <div class="acciones mt-4 flex flex-wrap gap-2 print:hidden">
@@ -245,6 +267,15 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
           {{ indicador.valor }}
         </p>
       </section>
+    </div>
+
+    <div v-if="!sinAndamio && hayCotaMedida" class="space-y-2">
+      <p class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+        Volumen calculado usando cota real medida en terreno (se conserva al ajustar vanos)
+      </p>
+      <p v-if="cotaDiverge" class="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-slate-700">
+        La cota medida difiere más de un 15 % de vanos × módulo. Revisa si falta ajustar el conteo de vanos o niveles para que el despiece coincida con la medida real.
+      </p>
     </div>
 
     <section v-if="!sinAndamio" class="rounded-2xl border border-slate-200 bg-white px-4 py-3" aria-label="Volumen de fierro">
@@ -334,6 +365,7 @@ function cambiarCantidad(linea: LineaDespiece, entrada: HTMLInputElement) {
         :longitud-vano-m="cubicacion.conteo.longitudVanoM"
         :niveles-estructura="cubicacion.conteo.nivelesEstructura"
         :niveles-trabajo="cubicacion.conteo.nivelesTrabajo"
+        :vanos-ancho="cubicacion.conteo.vanosAncho"
         :ancho-vano-m="cubicacion.conteo.anchoVanoM"
         :largo-total-m="cubicacion.dimensionesEstimadas.largoM"
         :alto-total-m="cubicacion.dimensionesEstimadas.altoM"

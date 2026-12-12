@@ -10,7 +10,7 @@ const emit = defineEmits<{ cerrar: [] }>()
         role="dialog"
         aria-modal="true"
         aria-labelledby="titulo-guia"
-        class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white sm:rounded-2xl"
+        class="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white sm:rounded-2xl"
       >
         <header class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
@@ -21,7 +21,7 @@ const emit = defineEmits<{ cerrar: [] }>()
             Cerrar
           </button>
         </header>
-        <div class="space-y-6 overflow-y-auto px-5 py-5">
+        <div class="space-y-6 overflow-y-auto px-5 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <section>
             <h3 class="text-sm font-bold text-slate-900">1. Cómo fotografiar para máxima precisión</h3>
             <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">

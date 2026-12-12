@@ -143,6 +143,8 @@ export interface Cubicacion {
   pesoTotalKg: number
   largoMedidoM: number | null
   altoMedidoM: number | null
+  modulacionFijada: boolean
+  referenciaVisual: boolean
   hhArmado: number
   hhDesarme: number
   costoClp: number | null

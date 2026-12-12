@@ -92,11 +92,24 @@ function reiniciar() {
 
 defineExpose({ reiniciar })
 
+const COTA_MIN_M = 0.5
+const COTA_MAX_M = 200
+
 function numeroOpcional(valor: unknown, clave: string, etiqueta: string): number | null | undefined {
   if (valor == null || valor === '') return null
   const numero = typeof valor === 'number' ? valor : Number(String(valor).trim())
   if (!Number.isFinite(numero) || numero <= 0) {
     errores[clave] = `${etiqueta} debe ser mayor que cero.`
+    return undefined
+  }
+  return numero
+}
+
+function cotaDeFaena(valor: unknown, clave: string, etiqueta: string): number | null | undefined {
+  const numero = numeroOpcional(valor, clave, etiqueta)
+  if (numero == null || numero === undefined) return numero
+  if (numero < COTA_MIN_M || numero > COTA_MAX_M) {
+    errores[clave] = `${etiqueta} debe estar entre 0,5 m y 200 m.`
     return undefined
   }
   return numero
@@ -161,8 +174,8 @@ function enviar() {
   if (imagenes.value.length < 1) errores.imagenes = 'Agrega al menos una foto.'
   if ([...notas.value].length > 2000) errores.notas = 'Las notas superan 2000 caracteres.'
 
-  const largos = numeroOpcional(largoM.value, 'largoM', 'El largo total medido')
-  const altos = numeroOpcional(altoM.value, 'altoM', 'El alto total medido')
+  const largos = cotaDeFaena(largoM.value, 'largoM', 'El largo total medido')
+  const altos = cotaDeFaena(altoM.value, 'altoM', 'El alto total medido')
   const dias = numeroOpcional(diasArriendo.value, 'diasArriendo', 'Los días de arriendo')
   const tarifa = numeroOpcional(tarifaClp.value, 'tarifaClp', 'La tarifa')
 

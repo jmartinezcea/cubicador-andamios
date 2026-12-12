@@ -62,10 +62,14 @@ export function validarSolicitud(entrada: unknown): Resultado<SolicitudCubicacio
 
   const largoM = numeroOpcional(entrada.largoM, 'El largo')
   if (!largoM.ok) return largoM
+  const largoFaena = cotaDeFaena(largoM.valor, 'El largo total medido')
+  if (!largoFaena.ok) return largoFaena
   const anchoM = numeroOpcional(entrada.anchoM, 'El ancho')
   if (!anchoM.ok) return anchoM
   const altoM = numeroOpcional(entrada.altoM, 'El alto')
   if (!altoM.ok) return altoM
+  const altoFaena = cotaDeFaena(altoM.valor, 'El alto total medido')
+  if (!altoFaena.ok) return altoFaena
   const niveles = numeroOpcional(entrada.niveles, 'El número de niveles')
   if (!niveles.ok) return niveles
   const diasArriendo = numeroOpcional(entrada.diasArriendo, 'Los días de arriendo')
@@ -221,6 +225,8 @@ export function normalizarRespuestaModelo(
       pesoTotalKg: pesoTotalKg(despieceChile),
       largoMedidoM: solicitud.largoM,
       altoMedidoM: solicitud.altoM,
+      modulacionFijada: solicitud.anchoCuerpoM != null || solicitud.longitudVanoM != null,
+      referenciaVisual: solicitud.referenciaVisual,
       hhArmado: horas.armado,
       hhDesarme: horas.desarme,
       costoClp,
@@ -286,6 +292,8 @@ function cubicacionSinAndamio(
       pesoTotalKg: 0,
       largoMedidoM: solicitud.largoM,
       altoMedidoM: solicitud.altoM,
+      modulacionFijada: solicitud.anchoCuerpoM != null || solicitud.longitudVanoM != null,
+      referenciaVisual: solicitud.referenciaVisual,
       hhArmado: 0,
       hhDesarme: 0,
       costoClp: null,
@@ -396,6 +404,17 @@ function textoCorto(valor: unknown, nombre: string): Resultado<string> {
   const texto = typeof valor === 'string' ? valor.trim() : ''
   if ([...texto].length > MAX_IDENTIFICADOR) return fallo(`${nombre} supera 120 caracteres.`)
   return { ok: true, valor: texto }
+}
+
+const COTA_MIN_M = 0.5
+const COTA_MAX_M = 200
+
+function cotaDeFaena(valor: number | null, nombre: string): Resultado<number | null> {
+  if (valor == null) return { ok: true, valor: null }
+  if (valor < COTA_MIN_M || valor > COTA_MAX_M) {
+    return fallo(`${nombre} debe estar entre 0,5 m y 200 m.`)
+  }
+  return { ok: true, valor }
 }
 
 function numeroOpcional(valor: unknown, nombre: string): Resultado<number | null> {

@@ -6,6 +6,7 @@ const props = defineProps<{
   longitudVanoM: number
   nivelesEstructura: number
   nivelesTrabajo: number
+  vanosAncho: number
   anchoVanoM: number
   largoTotalM?: number
   altoTotalM?: number
@@ -21,10 +22,14 @@ const recortado = computed(() => props.vanosLargo > MAX_VANOS || props.nivelesEs
 const largoTotal = computed(() => props.largoTotalM ?? props.vanosLargo * props.longitudVanoM)
 const altoTotal = computed(() => props.altoTotalM ?? props.nivelesEstructura * ALTO_NIVEL_M)
 
-const margen = { izq: 68, sup: 8, der: 138, inf: 28 }
+const vanosProfundidad = computed(() => Math.max(1, Math.min(8, Math.floor(props.vanosAncho) || 1)))
+const profundidadM = computed(() => vanosProfundidad.value * props.anchoVanoM)
+const anchoPerfil = computed(() => Math.min(72, Math.max(18, profundidadM.value * CELDA)))
+const margen = { izq: 68, sup: 8, inf: 28 }
 const anchoGrilla = computed(() => vanos.value * CELDA)
 const altoGrilla = computed(() => niveles.value * CELDA)
-const anchoSvg = computed(() => margen.izq + anchoGrilla.value + margen.der)
+const xPerfil = computed(() => margen.izq + anchoGrilla.value + 96)
+const anchoSvg = computed(() => xPerfil.value + anchoPerfil.value + 156)
 const viewBox = computed(() => {
   const alto = margen.sup + altoGrilla.value + margen.inf
   return `0 0 ${anchoSvg.value} ${alto}`
@@ -83,7 +88,7 @@ function metros(valor: number) {
         stroke="#2563eb"
       />
       <text
-        :x="anchoSvg / 2"
+        :x="margen.izq + anchoGrilla / 2"
         :y="margen.sup + altoGrilla + 26"
         text-anchor="middle"
         fill="#1e293b"
@@ -114,9 +119,38 @@ function metros(valor: number) {
       >
         Alto {{ metros(altoTotal) }} m
       </text>
+      <g v-for="fila in niveles" :key="`perfil-${fila}`">
+        <rect
+          v-for="cuerpo in vanosProfundidad"
+          :key="`perfil-${fila}-${cuerpo}`"
+          :x="xPerfil + (cuerpo - 1) * (anchoPerfil / vanosProfundidad)"
+          :y="margen.sup + (fila - 1) * CELDA"
+          :width="anchoPerfil / vanosProfundidad"
+          :height="CELDA"
+          :fill="conBandeja(fila - 1) ? '#dbeafe' : '#ffffff'"
+          :stroke="conBandeja(fila - 1) ? '#2563eb' : '#cbd5e1'"
+          style="print-color-adjust: exact; -webkit-print-color-adjust: exact"
+        />
+      </g>
+      <text
+        :x="xPerfil + anchoPerfil + 8"
+        :y="margen.sup + altoGrilla / 2 - 4"
+        fill="#1e293b"
+        font-size="10"
+      >
+        Profundidad total
+      </text>
+      <text
+        :x="xPerfil + anchoPerfil + 8"
+        :y="margen.sup + altoGrilla / 2 + 10"
+        fill="#1e293b"
+        font-size="10"
+      >
+        {{ vanosProfundidad }} × {{ metros(anchoVanoM) }} m = {{ metros(profundidadM) }} m
+      </text>
     </svg>
     <p class="mt-1 text-xs text-slate-700">
-      Ancho de vano (profundidad): {{ metros(anchoVanoM) }} m
+      Profundidad total: {{ vanosProfundidad }} × {{ metros(anchoVanoM) }} m = {{ metros(profundidadM) }} m
     </p>
     <p v-if="recortado" class="mt-1 text-xs leading-5 text-slate-500">
       El dibujo muestra hasta 12 vanos y 8 niveles. Las cotas corresponden al conteo completo.

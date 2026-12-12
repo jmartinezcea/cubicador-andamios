@@ -90,6 +90,8 @@ falla('quinta imagen', validarSolicitud(solicitudBase({
 })))
 falla('modelo fuera de lista', validarSolicitud(solicitudBase({ modelo: 'gpt-4o' })))
 falla('medida no positiva', validarSolicitud(solicitudBase({ largoM: 0 })))
+falla('cota bajo el rango de faena', validarSolicitud(solicitudBase({ largoM: 0.2 })))
+falla('cota sobre el rango de faena', validarSolicitud(solicitudBase({ altoM: 250 })))
 falla('notas largas', validarSolicitud(solicitudBase({ notas: 'a'.repeat(2001) })))
 
 const solicitudOk = validarSolicitud(solicitudBase())
@@ -239,6 +241,8 @@ if (solicitudOk.ok) {
       igual('certeza con dos cotas', aplicada.valor.certezaPorcentaje, 94)
       igual('volumen calibrado', aplicada.valor.volumenNetoM3, 35)
       igual('alto medido', aplicada.valor.dimensionesEstimadas.altoM, 6)
+      igual('modulacion fijada', aplicada.valor.modulacionFijada, true)
+      igual('sin referencia visual', aplicada.valor.referenciaVisual, false)
     }
   }
 }
